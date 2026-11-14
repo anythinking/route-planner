@@ -81,6 +81,9 @@ DB 구조는 전부 `supabase/migrations/` 의 번호 붙은 파일에 있다. �
 | `0001_base` | 여행·사진·댓글 표, 준비물(`packing`)·공개 스위치(`is_public`) 열, 「내 것만」 권한 | 적용됨 (원장엔 0000 이 적는다) |
 | `0002_sharing` | 공유 범위(`visibility`)·`edits`·멤버·초대 표, 멤버·편집자 RLS, 초대 수락 함수, 공개 플랜 비로그인 읽기 | 적용됨 (원장엔 0000 이 적는다) |
 | `0003_account` | 회원 탈퇴 함수 `delete_my_account` | **미적용** — 안 돌리면 「탈퇴」가 아무것도 지우지 않고 안내 문구로 멈춘다 |
+| `0004_hardening` | 열 단위 수정 권한, 수정 감시 트리거(`updated_at`·`version`), 함수 `search_path` 고정, 초대 7일 만료, 댓글 쓰기 닫기, 길이 제약, 인덱스, 사진 버킷 1 MB·JPEG, 공유·공개 여행 사진 파일 읽기 정책 고침 | **미적용** — 돌리기 전에 서버-상태-조회의 「15 제약 위반」이 전부 0행인지 본다 |
+
+`0004_hardening.sql` 맨 끝 주석 블록은 실행하지 않는다 — 비공개 전환 시 멤버·초대 지우기, `is_public` 열 삭제, 공개 플랜에서 사진 빼기. 정하면 새 번호 파일로 옮긴다.
 
 비밀번호 재설정 메일이 돌아올 주소: Authentication → URL Configuration 의 Redirect URLs 에 `https://anythinking.github.io/route-planner/` 가 있어야 한다(로그인 링크 때 이미 넣었으면 그대로).
 
