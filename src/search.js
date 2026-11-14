@@ -43,3 +43,11 @@ export async function search(q, center, bbox = null) {
   if (osmErr && !out.length) throw osmErr;
   return out;
 }
+
+// 도시 목록(담기)에서 이름으로 찾기 — 바깥 지도 검색이 못 찾아도(예: 「마젤란」) 목록에 있으면 결과에 먼저 낸다 (11-14)
+export function matchLocal(places, q) {
+  const k = String(q || '').trim().toLowerCase(); if (!k) return [];
+  return places.filter(p => String(p.name || '').toLowerCase().includes(k));
+}
+// 바깥 결과 중 목록 장소와 같은 자리(약 200m 안)인 것은 뺀다 — 같은 곳이 두 번 뜨지 않게
+export const notNear = (remote, local) => remote.filter(c => !local.some(p => Math.hypot(p.lat - c.lat, p.lng - c.lng) < 0.002));

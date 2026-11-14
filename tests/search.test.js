@@ -26,3 +26,16 @@ test('toCandidateWd: 한국어 라벨·설명과 P625 좌표, 좌표 없으면 n
 test('inBox: 상자 안팎, 상자 없으면 전부 통과', () => {
   assert.ok(inBox(48.88, 2.34, [48.8, 48.95, 2.2, 2.45])); assert.ok(!inBox(49.5, 2.34, [48.8, 48.95, 2.2, 2.45])); assert.ok(inBox(0, 0, null));
 });
+
+import { matchLocal, notNear } from '../src/search.js';
+test('matchLocal — 도시 목록에서 이름 일부로 찾는다(대소문자 무시, 빈 글자는 없음)', () => {
+  const ps = [{ id: 'a', name: '마젤란 십자가', lat: 10.29, lng: 123.9 }, { id: 'b', name: 'Fort San Pedro', lat: 10.29, lng: 123.91 }];
+  assert.deepEqual(matchLocal(ps, '마젤란').map(p => p.id), ['a']);
+  assert.deepEqual(matchLocal(ps, ' fort ').map(p => p.id), ['b']);
+  assert.deepEqual(matchLocal(ps, '  '), []);
+});
+test('notNear — 목록 장소와 같은 자리인 바깥 결과는 뺀다', () => {
+  const local = [{ lat: 10.2934, lng: 123.9021 }];
+  const r = notNear([{ name: 'Magellan’s Cross', lat: 10.2936, lng: 123.9022 }, { name: '먼 곳', lat: 10.4, lng: 123.9 }], local);
+  assert.deepEqual(r.map(c => c.name), ['먼 곳']);
+});
