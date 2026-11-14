@@ -115,6 +115,24 @@ dt{color:var(--ink3);font-size:13px;font-weight:600;white-space:nowrap;padding-t
 
   <div class="pickbox" id="pick" aria-live="polite"></div>
 
+  <h2>코드 구조와 껍데기만 있는 곳</h2>
+  <p class="lead">위에서 아래로 화면, 계산, 바깥과 닿는 곳, 바깥 순이다. 빨간 점선은 한쪽만 만들어져 있어 실제로는 돌지 않는 곳이다.</p>
+  <div class="mx" style="padding:8px"><svg id="arch" viewBox="0 0 1200 600" style="display:block;width:100%;min-width:900px;height:auto" role="img" aria-label="알고트립 코드 구조"></svg></div>
+  <div class="mx"><table>
+    <thead><tr><th>무엇</th><th>있는 것</th><th>없는 것</th><th>확인</th></tr></thead>
+    <tbody>
+      <tr><th>AI에게 말하기</th><td>플랜 안의 대화 칸, 서버를 부르는 코드, 서버 함수 소스</td><td class="n">서버 함수가 올라가 있지 않다. 스위치도 꺼져 있어 화면에 안 보인다</td><td>함수 주소가 404 (11-14)</td></tr>
+      <tr><th>회원 탈퇴</th><td>계정 화면의 칸과 단추, 서버를 부르는 코드, SQL 파일</td><td class="n">서버에 지우는 함수가 없어 안내만 하고 아무것도 지우지 않는다</td><td>11-08 기록 기준. 오늘은 확인 못 함</td></tr>
+      <tr><th>플랜 댓글</th><td>서버의 comments 표</td><td class="n">화면도 저장소 코드도 없다</td><td>표가 응답함 (11-14)</td></tr>
+      <tr><th>다른 언어</th><td>계정 화면의 English · 日本語 단추 (잠김)</td><td class="n">번역을 갈아 끼울 구조가 없다. 문구가 화면 코드에 직접 적혀 있다</td><td>코드</td></tr>
+      <tr><th>구글 로그인</th><td>저장소 쪽 호출 한 줄</td><td class="n">로그인 화면에 단추가 없다</td><td>코드</td></tr>
+      <tr><th>기본 설정</th><td>계정 화면에서 도시 · 이동수단 · 하루 시간을 고르고 저장</td><td class="h">「기본값으로 새 플랜」 단추에서만 쓰인다. 홈에서 도시를 고를 때는 반영되지 않는다</td><td>코드</td></tr>
+      <tr><th>같이 고치기</th><td>초대, 보기 · 편집 권한, 누가 고쳤는지 표시</td><td class="h">두 사람이 동시에 저장할 때의 충돌 확인과 실시간 갱신. 설계 메모에만 있다</td><td>코드에 비교하는 곳이 없음</td></tr>
+      <tr><th>날 「설정」</th><td>이 날만 다른 시간 · 이동수단 · 출발점을 주는 칸</td><td class="h">1일차에서 눌러도 펼친 칸이 보이지 않았다. 떠 있는 칸의 자리 기준이 없어서로 추정</td><td>화면에서 한 번 봄</td></tr>
+      <tr><th>다른 사람의 플랜</th><td>홈의 카드 칸, 공개 범위, 서버 규칙</td><td class="h">공개된 여행이 0건이라 칸이 비어 있다</td><td>서버 응답 0건 (11-14)</td></tr>
+      <tr><th>계정 쪽 자동 확인</th><td>브라우저 저장 모드의 이동 테스트 16개, 계산 쪽 단위 테스트</td><td class="h">로그인 · 공유 · 초대 · 사진 올리기는 자동으로 확인하는 것이 없다</td><td>테스트 파일</td></tr>
+    </tbody></table></div>
+
   <h2>화면별 목적</h2>
   <div class="list" id="list"></div>
   <p class="foot">2026-11-14 기준. 화면 주소와 화면 사이 이동은 코드에서 읽었다. 틀 안의 그림은 이 맥에서 브라우저 저장 모드로 실제 화면을 찍은 것이고(런던, 12곳, 3일), 로그인 화면만 실제 계정 서버 쪽 화면이다. 공유 칸은 로그인해야 열려서 약도를 넣었고, 빨간 점선 틀은 꺼 두었거나 아직 없는 화면이다.</p>
@@ -239,4 +257,26 @@ addEventListener('pointermove',e=>{ if(!drag) return; const dx=e.clientX-drag.x,
 addEventListener('pointerup',()=>{ drag=null; V.classList.remove('drag'); setTimeout(()=>moved=false,0); });
 
 wires(null); info(); zoom(Math.max(.42,($('view').clientWidth-2)/BW));
+
+// 코드 구조 그림 — [이름, 하는 일, x, y, 너비, 상태]  상태: '' 정상 · 'off' 한쪽만 있음 · 'ext' 바깥
+(function(){
+  const ROWS=[['화면',30],['계산 (화면도 서버도 모른다)',170],['바깥과 닿는 곳',310],['바깥',450]];
+  const B=[
+   ['index.html','한 페이지 · 스타일',20,56,150,''],['ui.js','탭 · 홈 · 플랜 · 가이드',190,56,230,''],['mine.js','로그인 · 목록 · 여행 · 공유 · 계정',440,56,270,''],['pages.js','방침 · 약관 · 없는 주소',730,56,200,''],['memo.js','고칠 것 (이 맥에서만)',950,56,230,''],
+   ['state.js','주소 ↔ 상태',20,196,170,''],['engine.js','나누기 4종 · 순서 · 시각',210,196,220,''],['travel.js','거리 → 이동 분',450,196,170,''],['edits.js','누가 고쳤나',640,196,150,''],['timeline.js','구글 타임라인 → 여행',810,196,200,''],['shadow.js','건물 그림자',1030,196,150,''],
+   ['map.js','지도 · 해 · 그림자',20,336,170,''],['search.js','장소 찾기',210,336,150,''],['store.js','브라우저 저장',380,336,170,''],['store-supabase.js','계정 서버 저장',570,336,210,''],['ai.js','AI 대화 호출',800,336,170,'off'],['config.js','서버 주소 · 스위치',990,336,190,''],
+   ['data/*.json','도시 8곳 · 준비물',20,476,150,'ext'],['지도 · 검색 서비스','OpenFreeMap · OSM · 위키데이터',185,476,215,'ext'],['브라우저 저장소','이 기기에만',415,476,130,'ext'],['계정 서버','로그인 · 여행 · 사진 · 초대',560,476,200,'ext'],['comments 표','쓰는 화면 없음',775,476,125,'off'],['탈퇴 함수','서버에 없음',912,476,115,'off'],['plan-chat','올라가지 않음',1039,476,141,'off'],
+  ];
+  const at=n=>B.find(b=>b[0]===n), mid=b=>b[2]+b[4]/2;
+  const L=[['index.html','ui.js'],['ui.js','mine.js'],['ui.js','pages.js'],['ui.js','state.js'],['ui.js','engine.js'],['engine.js','travel.js'],['ui.js','edits.js'],['mine.js','timeline.js'],['mine.js','state.js'],['map.js','shadow.js'],
+           ['ui.js','map.js'],['ui.js','search.js'],['ui.js','store.js'],['ui.js','store-supabase.js'],['ui.js','ai.js','off'],
+           ['map.js','지도 · 검색 서비스'],['search.js','지도 · 검색 서비스'],['ui.js','data/*.json'],['store.js','브라우저 저장소'],['store-supabase.js','계정 서버'],['store-supabase.js','탈퇴 함수','off'],['ai.js','plan-chat','off']];
+  let h=ROWS.map(([t,y])=>`<text x="20" y="${y+14}" font-size="14" font-weight="700" fill="var(--ink3)">${t}</text>`).join('');
+  h+=L.map(([a,b,k])=>{ const A=at(a),Bx=at(b); const up=A[3]>Bx[3]; const x1=mid(A),x2=mid(Bx); let d;
+    if(A[3]===Bx[3]){ const l=A[2]<Bx[2]; d=`M${l?A[2]+A[4]:A[2]} ${A[3]+32}H${l?Bx[2]:Bx[2]+Bx[4]}`; }
+    else { const y1=up?A[3]:A[3]+64, y2=up?Bx[3]+64:Bx[3], m=(y1+y2)/2; d=`M${x1} ${y1}C${x1} ${m} ${x2} ${m} ${x2} ${y2}`; }
+    return `<path d="${d}" fill="none" stroke="var(--${k?'none':'link'})" stroke-width="2" ${k?'stroke-dasharray="4 6"':''} opacity=".75"/>`; }).join('');
+  h+=B.map(([n,d,x,y,w,k])=>`<rect x="${x}" y="${y}" width="${w}" height="64" rx="6" fill="${k==='off'?'var(--none-bg)':k==='ext'?'var(--panel2)':'var(--panel)'}" stroke="var(--${k==='off'?'none':'line'})" stroke-width="${k==='off'?2:1.5}" ${k==='off'?'stroke-dasharray="6 5"':''}/><text x="${x+12}" y="${y+27}" font-size="15" font-weight="700" fill="var(--ink)" font-family="${/[a-z]\.|\*/.test(n)?'var(--mono)':'var(--sans)'}">${n}</text><text x="${x+12}" y="${y+48}" font-size="12.5" fill="var(--${k==='off'?'none':'ink2'})">${d}</text>`).join('');
+  document.getElementById('arch').innerHTML=h;
+})();
 </script>
