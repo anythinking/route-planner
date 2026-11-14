@@ -1,0 +1,69 @@
+# 주 1회 DB 백업 — pg_dump 로 덤프해 gpg 대칭키로 암호화한 뒤 Actions 아티팩트로 남긴다.
+# 이 저장소는 공개라서 암호화하지 않은 덤프는 올리지 않는다. 시크릿 둘 중 하나라도 없으면 실패가 아니라 건너뛴다.
+#   SUPABASE_DB_URL      — Supabase → Connect 의 「Session pooler」 연결 문자열(비밀번호 포함). 직접 연결 주소는 IPv6 전용이라 Actions 에서 안 붙는다.
+#   BACKUP_PASSPHRASE    — 덤프를 잠그는 암호. 잃어버리면 백업을 못 푼다 → 비밀번호 관리자에도 둔다.
+# 담는 것: public 스키마(구조+데이터) · auth.users 데이터. 담지 않는 것: storage 의 사진 파일 자체(photos 표의 행만 담긴다).
+# 복원 순서는 docs/supabase.md 의 「백업과 복원」.
+name: db-backup
+
+on:
+  schedule:
+    - cron: "17 18 * * 0"   # 매주 일요일 18:17 UTC(월요일 03:17 KST)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: 시크릿 확인
+        id: gate
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "SUPABASE_DB_URL 또는 BACKUP_PASSPHRASE 시크릿이 없어 백업을 건너뛴다."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: pg_dump 17 설치
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-17
+
+      - name: 덤프 후 암호화
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          set +x
+          set -euo pipefail
+          day=$(date -u +%Y%m%d)
+          mkdir out
+          /usr/lib/postgresql/17/bin/pg_dump "$SUPABASE_DB_URL" --schema=public --no-owner --no-privileges -Fc -f "out/public-$day.dump"
+          /usr/lib/postgresql/17/bin/pg_dump "$SUPABASE_DB_URL" --table=auth.users --data-only --no-owner --no-privileges -Fc -f "out/auth-users-$day.dump"
+          for f in out/*.dump; do
+            printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 -o "$f.gpg" "$f"
+            rm "$f"
+          done
+          ls -l out
+
+      - name: 암호화된 덤프 올리기 (30일 보관)
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: db-backup-${{ github.run_id }}
+          path: out/*.gpg
+          retention-days: 30
+          if-no-files-found: error

@@ -96,6 +96,20 @@ DB 구조는 전부 `supabase/migrations/` 의 번호 붙은 파일에 있다. �
 4. 사이트 플랜 탭 → 「✦ AI에게 말하기」 → "미술관 위주로 2일" → 제안 → 「이 제안 적용」.
 함수 설정에서 「Verify JWT」가 켜져 있으면 그대로 둔다(로그인 사용자만 통과).
 
+### 백업과 복원 (영철)
+무료 플랜엔 자동 백업이 없다. `.github/workflows/db-backup.yml` 이 주 1회(월요일 새벽 KST)와 수동 실행(Actions 탭 → db-backup → Run workflow)으로 DB 를 덤프해 **gpg 로 암호화한 파일**을 Actions 아티팩트(30일 보관)로 남긴다. 담는 것: `public` 스키마 전체(구조+데이터), `auth.users` 데이터. 안 담는 것: 사진 파일 자체(Storage) — `photos` 표의 행만 담긴다.
+- 공개 저장소의 아티팩트를 누가 받을 수 있는지는 **미확인**이다(GitHub 에 로그인한 누구나 받을 수 있다고 가정한다). 그래서 암호화하지 않은 덤프는 절대 올리지 않는다.
+- 시크릿 등록(저장소 Settings → Secrets and variables → Actions): `SUPABASE_DB_URL` = Supabase → Connect 의 **Session pooler** 연결 문자열(비밀번호 포함, 직접 연결 주소는 IPv6 전용이라 Actions 에서 안 붙는다), `BACKUP_PASSPHRASE` = 직접 정한 긴 암호(잃으면 복원 불가 — 비밀번호 관리자에도 둔다). 둘 중 하나라도 없으면 워크플로는 실패하지 않고 건너뛴다.
+- 미검증: 워크플로는 한 번도 안 돌렸다. pg_dump 17 이 서버 버전과 맞는지, 풀러 연결로 덤프가 되는지는 첫 수동 실행에서 확인한다. 7일 무활동 일시정지를 이 덤프 연결이 막아 주는지도 미확인이다.
+
+복원 연습 순서(한 번은 해 본다 — 안 해 본 백업은 백업이 아니다):
+1. 새 Supabase 프로젝트(빈 것)를 만든다.
+2. 새 프로젝트 SQL Editor 에서 `supabase/migrations/` 를 `0000` 부터 번호순으로 전부 실행한다.
+3. Actions 에서 받은 아티팩트를 풀고 `gpg -d public-날짜.dump.gpg > public.dump` 처럼 복호화한다(`auth-users-날짜.dump.gpg` 도 같게).
+4. `auth.users` 를 먼저, 그다음 `public` 데이터를 `pg_restore --data-only --disable-triggers -d "<새 프로젝트 연결 문자열>"` 로 넣는다. 충돌하는 행이 있으면 `--clean` 대신 대상 표를 비우고 다시 한다.
+5. 옛 서버와 새 서버에서 `select count(*) from public.projects;` 를 비교한다(`photos`·`comments` 도). 숫자가 같으면 통과.
+미검증: 4번의 `--disable-triggers` 가 Supabase 의 postgres 역할로 되는지, `auth.users` 복원이 새 프로젝트의 기본 행과 충돌하지 않는지는 실제로 해 봐야 안다. 사진 파일은 이 방법으로 복원되지 않는다.
+
 ### ⑥ 같이 가는 사람과 공유·공동 편집 (설계 메모 — 나중에)
 - `project_members (project_id, user_id, role: owner|editor|viewer, invited_by, created_at)` + 초대 링크 토큰 `project_invites (token, project_id, role, expires_at)`.
 - RLS: projects/photos/comments의 select·update를 "내 것 or 멤버"로 넓힌다.
