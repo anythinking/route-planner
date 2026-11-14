@@ -1,0 +1,33 @@
+name: 검사
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: 단위 테스트
+        run: npm test
+      - name: 도시 데이터 검사
+        run: npm run validate
+      - name: 모듈 버전을 올렸나
+        run: npm run check:version
+      - name: 브라우저 설치
+        run: npx playwright install --with-deps chromium
+      - name: e2e
+        run: npm run test:e2e -- --reporter=line
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
