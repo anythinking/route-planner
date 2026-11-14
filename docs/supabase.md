@@ -82,19 +82,23 @@ DB 구조는 전부 `supabase/migrations/` 의 번호 붙은 파일에 있다. �
 | `0002_sharing` | 공유 범위(`visibility`)·`edits`·멤버·초대 표, 멤버·편집자 RLS, 초대 수락 함수, 공개 플랜 비로그인 읽기 | 적용됨 (원장엔 0000 이 적는다) |
 | `0003_account` | 회원 탈퇴 함수 `delete_my_account` | **미적용** — 안 돌리면 「탈퇴」가 아무것도 지우지 않고 안내 문구로 멈춘다 |
 | `0004_hardening` | 열 단위 수정 권한, 수정 감시 트리거(`updated_at`·`version`), 함수 `search_path` 고정, 초대 7일 만료, 댓글 쓰기 닫기, 길이 제약, 인덱스, 사진 버킷 1 MB·JPEG, 공유·공개 여행 사진 파일 읽기 정책 고침 | **미적용** — 돌리기 전에 서버-상태-조회의 「15 제약 위반」이 전부 0행인지 본다 |
+| `0005_ai_usage` | AI 대화 하루 사용량 표 `ai_usage` 와 상한 검사 함수 `ai_usage_hit`(service_role 만 부른다). 브라우저는 읽지도 쓰지도 못한다 | **미적용** — ⑤의 함수 배포보다 먼저 |
 
 `0004_hardening.sql` 맨 끝 주석 블록은 실행하지 않는다 — 비공개 전환 시 멤버·초대 지우기, `is_public` 열 삭제, 공개 플랜에서 사진 빼기. 정하면 새 번호 파일로 옮긴다.
 
 비밀번호 재설정 메일이 돌아올 주소: Authentication → URL Configuration 의 Redirect URLs 에 `https://anythinking.github.io/route-planner/` 가 있어야 한다(로그인 링크 때 이미 넣었으면 그대로).
 
-### ⑤ AI 플랜 대화 — Edge Function 배포 (영철, 10분 · **2026-11-08 기준 미배포**, 함수 주소가 404)
+### ⑤ AI 플랜 대화 — Edge Function 배포 (영철 · 2026-11-14 기준 미배포, 함수 주소가 404)
 화면에선 `src/config.js`의 `FEATURES.ai`가 `false`라 「✦ AI에게 말하기」가 숨어 있다. 아래를 마치면 `true`로 바꾸고 `npm run bump`.
-코드는 `supabase/functions/plan-chat/index.ts`. 브라우저에서 Anthropic 키를 못 쓰니 이 함수가 대신 부른다(로그인 토큰 확인 → Claude → JSON).
-1. https://console.anthropic.com 에서 API 키 하나 만들기 (소액 결제 수단 필요. 대화 한 번 ≈ 1~2원).
-2. Supabase → 왼쪽 **Edge Functions** → **Deploy a new function** → 「Via Editor」 → 이름 `plan-chat` → 편집기에 `index.ts` 내용 전체 붙여 넣기 → Deploy.
-3. Edge Functions → **Secrets** → `ANTHROPIC_API_KEY` = 만든 키 → Save. (키는 여기만. 코드·메일·채팅에 두지 않는다.)
-4. 사이트 플랜 탭 → 「✦ AI에게 말하기」 → "미술관 위주로 2일" → 제안 → 「이 제안 적용」.
-함수 설정에서 「Verify JWT」가 켜져 있으면 그대로 둔다(로그인 사용자만 통과).
+코드는 `supabase/functions/plan-chat/index.ts`. 브라우저에서 Anthropic 키를 못 쓰니 이 함수가 대신 부른다.
+함수가 하는 일: 로그인 토큰 확인 → 요청 본문 64 KB 초과면 413 → 도시 id(`^[a-z]+$`)로 사이트의 `data/<도시>.json` 을 직접 읽어 장소 목록을 만든다(브라우저가 보낸 장소 목록은 무시) → 사용자당 하루 30회(UTC 기준, 넘으면 429) → Claude → id 를 대조해 소독한 `{reply, apply}`. 허용 출처는 `https://anythinking.github.io` 와 localhost·127.0.0.1 뿐이고, 모델 오류 원문은 함수 로그에만 남고 브라우저엔 안 간다. 하루 상한은 `index.ts` 맨 위 `DAILY_LIMIT`.
+순서:
+1. **`0005_ai_usage.sql` 을 SQL Editor 에서 먼저 실행**(위 마이그레이션 순서 그대로). 안 돌리면 함수가 상한 검사에서 500 을 낸다.
+2. https://console.anthropic.com 에서 API 키 하나 만들기 + **월 지출 한도 설정**(상한 30회 × 사용자 수가 그 한도 안에 들어가야 한다).
+3. Supabase → **Edge Functions** → **Deploy a new function** → 「Via Editor」 → 이름 `plan-chat` → `index.ts` 내용 전체 붙여 넣기 → Deploy. 「Verify JWT」는 켠 채로 둔다.
+4. Edge Functions → **Secrets** → `ANTHROPIC_API_KEY` = 만든 키 → Save. (키는 여기만. 코드·메일·채팅에 두지 않는다. `SUPABASE_URL`·`SUPABASE_ANON_KEY`·`SUPABASE_SERVICE_ROLE_KEY` 는 함수 환경에 기본으로 있다.)
+5. `FEATURES.ai` 를 `true` 로 바꾸고 `npm run bump`. 사이트 플랜 탭 → 「✦ AI에게 말하기」 → "미술관 위주로 2일" → 제안 → 「이 제안 적용」.
+미검증: 함수 코드는 타입만 확인했고(`deno check`, supabase 클라이언트는 빈 껍데기로 대체) 배포·실호출은 안 했다. 상한 31번째 호출이 429 인지, 100 KB 본문이 413 인지는 배포 뒤 확인한다.
 
 ### 백업과 복원 (영철)
 무료 플랜엔 자동 백업이 없다. `.github/workflows/db-backup.yml` 이 주 1회(월요일 새벽 KST)와 수동 실행(Actions 탭 → db-backup → Run workflow)으로 DB 를 덤프해 **gpg 로 암호화한 파일**을 Actions 아티팩트(30일 보관)로 남긴다. 담는 것: `public` 스키마 전체(구조+데이터), `auth.users` 데이터. 안 담는 것: 사진 파일 자체(Storage) — `photos` 표의 행만 담긴다.
