@@ -1,6 +1,9 @@
 // 「내 여행」 탭 — 로그인 · 여행 목록 · 여행 하나(플랜 저장, 살 것, 사진). 저장은 ctx.store 인터페이스만 쓴다.
-import { esc } from './html.js';
-import { decode, encode, DEFAULTS, legsOf } from './state.js';
+import { esc, stepper } from './html.js';
+import { hm } from './engine.js';
+import { drawDayRoute } from './map.js';
+import { perDay as perDayOf } from './plan-ops.js';
+import { decode, DEFAULTS, legsOf, freshPlan, planHash } from './state.js';
 import { parseVisits, buildTrips } from './timeline.js';
 
 // 크게 보기 — 화면 덮는 한 장
@@ -50,11 +53,11 @@ async function renderShare(ctx) {
     const r = $('div', 'row regions'); r.appendChild($('span', 'muted', '범위'));
     for (const [v, label, hint] of [['private', '비공개', '나만'], ['link', '링크 초대', '초대 링크를 받은 사람만'], ['public', '공개', '누구나 보고 복사']]) {
       const b = $('button', 'btn sm' + (vis === v ? ' primary' : ''), label); b.type = 'button'; b.title = hint;
-      b.onclick = async () => { try { await store.updateProject(p.id, { visibility: v }); render(); } catch (e) { alert(`공유 범위를 바꾸지 못했어요 — ${e.message || e}`); } };
+      b.onclick = async () => { if (v === 'public' && vis !== 'public' && !confirm('공개하면 이 플랜의 숙소 위치, 올린 사진, 사진을 찍은 위치까지 누구나 볼 수 있어요. 공개할까요?')) return; try { await store.updateProject(p.id, { visibility: v }); render(); } catch (e) { alert(`공유 범위를 바꾸지 못했어요 — ${e.message || e}`); } };
       r.appendChild(b);
     }
     box.appendChild(r);
-    box.appendChild($('p', 'muted', vis === 'private' ? '지금은 나만 봐요.' : vis === 'link' ? '초대 링크를 받은 사람만 봐요. 편집 링크면 같이 고칠 수 있어요.' : '누구나 보고 「내 걸로 복사」할 수 있어요. 홈 「다른 사람의 플랜」에 떠요.'));
+    box.appendChild($('p', 'muted', vis === 'private' ? '지금은 나만 봐요.' : vis === 'link' ? '초대 링크를 받은 사람만 봐요. 편집 링크면 같이 고칠 수 있어요.' : '누구나 보고 「내 걸로 복사」할 수 있어요. 홈 「다른 사람의 플랜」에 떠요. 숙소 위치와 사진도 같이 보여요.'));
     if (vis !== 'private') {
       const ir = $('div', 'row'); const msg = $('span', null, '');
       for (const [role, label] of [['editor', '편집 링크 만들기'], ['viewer', '보기 링크 만들기']]) {
@@ -90,7 +93,7 @@ async function renderShare(ctx) {
 }
 
 // 내 계정 — 프로필 · 비밀번호 · 기본 설정 · 내 데이터 · 로그아웃
-function renderAccount({ $, side, store, user, projects, setState, render, backTo, CITIES, state }) {
+function renderAccount({ $, side, store, user, projects, setState, render, backTo, CITIES, INDEX, state }) {
   const photos = projects.reduce((n, x) => n + x.photos.length, 0);
   const note = (el, msg, warn) => { el.innerHTML = msg ? `<b style="color:${warn ? 'var(--warn)' : 'var(--d1)'}">${esc(msg)}</b>` : ''; };
 
@@ -104,8 +107,15 @@ function renderAccount({ $, side, store, user, projects, setState, render, backT
   const r0 = $('div', 'row');
   const list = $('button', 'btn primary', '내 여행 목록'); list.type = 'button'; list.onclick = () => backTo({ tab: 'mine', pr: null });
   const out = $('button', 'btn', '로그아웃'); out.type = 'button';
-  out.onclick = async () => { if (!confirm('로그아웃할까요? 다시 들어오려면 비밀번호나 메일 링크가 필요해요.')) return; await store.signOut(); setState({ tab: 'mine', pr: null }); };
-  r0.append(list, out); head.appendChild(r0); side.appendChild(head);
+  // 브라우저 저장은 로그아웃해도 여행이 이 브라우저에 남는다 — 공용 컴퓨터면 다음 사람이 본다
+  const wipe = $('input'); wipe.type = 'checkbox'; wipe.id = 'wipe-local';
+  const wipeLab = $('label', 'muted', '이 브라우저에 남은 여행도 지우기'); wipeLab.htmlFor = wipe.id;
+  out.onclick = async () => {
+    const w = store.kind === 'local' && wipe.checked;
+    if (!confirm(w ? `로그아웃하고 이 브라우저에 남은 여행 ${projects.length}개와 준비물 체크를 지울까요? 되돌릴 수 없어요.` : store.kind === 'local' ? '로그아웃할까요? 여행은 이 브라우저에 남아 같은 이름으로 들어오면 다시 보여요.' : '로그아웃할까요? 다시 들어오려면 비밀번호나 메일 링크가 필요해요.')) return;
+    await store.signOut(w ? { wipe: true } : undefined); try { sessionStorage.removeItem('rp.join'); } catch {} setState({ tab: 'mine', pr: null });
+  };
+  r0.append(list, out); if (store.kind === 'local') r0.append(wipe, wipeLab); head.appendChild(r0); side.appendChild(head);
 
   // 2. 프로필 — 표시 이름
   const prof = $('div', 'panel'); prof.appendChild($('h2', null, '이름'));
@@ -141,22 +151,19 @@ function renderAccount({ $, side, store, user, projects, setState, render, backT
   }
   pp.appendChild(rl);
   pp.appendChild($('p', 'muted', '장소 설명·팁이 한국어로 쓰여 있어 화면 글자만 바꾸면 반쪽이 돼요 — 다른 언어는 데이터 번역과 함께 열 예정이에요.'));
-  pp.appendChild($('p', null, '아래 값으로 「기본값으로 새 플랜」이 시작해요.'));
+  pp.appendChild($('p', null, '새 플랜이 이 값으로 시작해요. 지하철이 없는 도시는 택시 위주로 열려요.'));
   const r3 = $('div', 'row'); r3.appendChild($('span', 'muted', '도시'));
   const csel = $('select'); for (const [id, name] of Object.entries(CITIES)) { const o = $('option', null, esc(name)); o.value = id; o.selected = (prefs.c || 'london') === id; csel.appendChild(o); }
   csel.onchange = async () => { await store.updateUser({ prefs: { c: csel.value } }); render(); }; r3.appendChild(csel);
   const r4 = $('div', 'row'); r4.appendChild($('span', 'muted', '기본 이동'));
   for (const [v, label] of [['transit', '걷기 + 지하철'], ['taxi', '택시 위주']]) { const b = $('button', 'btn' + ((prefs.v || 'transit') === v ? ' primary' : ''), label); b.type = 'button'; b.onclick = async () => { await store.updateUser({ prefs: { v } }); render(); }; r4.appendChild(b); }
   const r5 = $('div', 'row'); r5.appendChild($('span', 'muted', '하루'));
-  const hm = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
   const t = prefs.t ?? 570, e = prefs.e ?? 1140;
-  const mk = (val, lo, hi, key, other) => { const w = $('span', 'stepper'); const a = $('button', null, '−'); a.type = 'button'; const v = $('span', 'val', hm(val)); const b = $('button', null, '+'); b.type = 'button';
-    const set = async d => { const n = Math.max(lo, Math.min(hi, val + d * 30)); if (key === 't' && n >= other - 60) return; if (key === 'e' && n <= other + 60) return; await store.updateUser({ prefs: { [key]: n } }); render(); };
-    a.onclick = () => set(-1); b.onclick = () => set(1); w.append(a, v, b); return w; };
+  const mk = (val, lo, hi, key, other) => stepper(val, async d => { const n = Math.max(lo, Math.min(hi, val + d * 30)); if (key === 't' && n >= other - 60) return; if (key === 'e' && n <= other + 60) return; await store.updateUser({ prefs: { [key]: n } }); render(); }, hm);
   r5.append(mk(t, 0, 1380, 't', e), $('span', 'muted', '부터'), mk(e, 60, 1440, 'e', t), $('span', 'muted', '까지'));
   pp.append(r3, r4, r5);
   const r6 = $('div', 'row'); const useBtn = $('button', 'btn', '기본값으로 새 플랜'); useBtn.type = 'button';
-  useBtn.onclick = () => { setState({ c: prefs.c || 'london', v: prefs.v || 'transit', t, e, d: 3, p: {}, m: [], u: [], s: null, l: {}, o: null, pr: null, tab: 'plan' }); };
+  useBtn.onclick = () => { const c = prefs.c || 'london'; setState(freshPlan(c, { prefs, cityPref: INDEX?.cities?.[c]?.pref })); };
   r6.appendChild(useBtn); pp.appendChild(r6); side.appendChild(pp);
 
   // 5. 내 데이터 — 내보내기 (사진은 메타데이터만)
@@ -177,11 +184,16 @@ function renderAccount({ $, side, store, user, projects, setState, render, backT
   // 6. 탈퇴 — 되돌릴 수 없으니 「탈퇴」를 직접 적어야 눌린다
   const wd = $('div', 'panel danger'); wd.appendChild($('h2', null, '회원 탈퇴'));
   wd.appendChild($('p', null, `계정과 여행 ${projects.length}개, 사진 ${photos}장이 모두 지워지고 되돌릴 수 없어요. 남기고 싶으면 위의 「내 데이터」에서 먼저 받아 두세요. 같이 보던 여행에서는 빠지고, 내가 주인인 여행은 같이 보던 사람에게서도 사라져요.`));
+  // 같이 쓰는 여행 — 내가 주인이고 다른 사람이 멤버로 있는 여행은 그 사람들에게서도 사라진다. 개수를 미리 보여 주고 확인 창에서 한 번 더
+  const impact = $('p', 'shared-loss', ''); impact.hidden = true; wd.appendChild(impact);
+  const sharedText = n => `다른 사람과 같이 쓰는 내 여행 ${n}개가 그 사람들에게서도 사라져요.`;
+  store.accountImpact?.().then(({ sharedTrips: n }) => { if (n) { impact.innerHTML = `<b style="color:var(--warn)">${esc(sharedText(n))}</b>`; impact.hidden = false; } }).catch(() => {});
   const wr = $('div', 'row'); const wi = $('input', 'text'); wi.type = 'text'; wi.placeholder = '탈퇴 라고 적어 주세요';
   const wGo = $('button', 'btn', '탈퇴하기'); wGo.type = 'button'; wGo.disabled = true; wGo.style.color = 'var(--warn)'; const wMsg = $('span', null, '');
   wi.oninput = () => { wGo.disabled = wi.value.trim() !== '탈퇴'; };
   wGo.onclick = async () => {
-    if (!confirm('정말 탈퇴할까요? 지금 바로 모두 지워져요.')) return;
+    let n = 0; try { n = (await store.accountImpact?.())?.sharedTrips || 0; } catch {}
+    if (!confirm(`정말 탈퇴할까요? 지금 바로 모두 지워져요.${n ? `\n${sharedText(n)}` : ''}`)) return;
     wGo.disabled = true; wGo.textContent = '지우는 중…';
     try { await store.deleteAccount(); setState({ pr: null, tab: 'home' }); }
     catch (e) { note(wMsg, e.message || e, true); wGo.textContent = '탈퇴하기'; wGo.disabled = false; }
@@ -194,8 +206,10 @@ let mailSent = '';            // 보낸 메일 안내 (주소 + 무엇을 보냈
 let authMode = 'login';       // login · signup · reset
 const LEGAL = '<a href="#tab=terms">이용약관</a>과 <a href="#tab=privacy">개인정보처리방침</a>';
 let guestName = '';   // 브라우저 저장 모드의 이름 칸 — 다시 그려도 지워지지 않게 (화면 상태)
-function renderLogin({ $, side, store, render, state: ctxState, joinPending, authNote }) {
+function renderLogin({ $, side, store, render, state: ctxState, joinPending, authNote, pendingPlan, CITIES }) {
   const p = $('div', 'panel');
+  // 플랜에서 「여행으로 저장」을 눌러 여기로 왔다 — 왜 왔는지, 플랜이 어떻게 되는지 먼저 알린다
+  const pendingNote = pendingPlan && $('p', 'pendingnote', `<b>${esc(`${CITIES?.[pendingPlan.c] || pendingPlan.c} ${pendingPlan.d}일`)} 플랜을 저장하려면 ${store.kind === 'supabase' ? '로그인' : '이름을 적고 시작'}해 주세요.</b> 플랜은 기억해 뒀어요 — 들어오면 바로 저장할지 물어봐요.`);
   if (authNote) p.appendChild($('p', 'authnote', `메일 링크를 쓸 수 없어요 (${esc(authNote)}). 링크는 한 번만 쓸 수 있고 시간이 지나면 끝나요. 아래에서 새로 받아 주세요.`));
   if (store.kind === 'supabase') {
     // 세 화면을 한 노선의 역으로 — 지금 있는 역만 채워진다
@@ -207,7 +221,8 @@ function renderLogin({ $, side, store, render, state: ctxState, joinPending, aut
     }
     p.appendChild(line);
     p.appendChild($('p', 'authlead', { login: '여행별로 플랜과 살 것, 사진을 모아 둬요. 어느 기기에서든 같은 여행이 열려요.', signup: '이메일과 비밀번호만 있으면 돼요. 플랜을 짜는 데는 가입이 필요 없어요.', reset: '가입한 이메일로 새 비밀번호를 정하는 링크를 보내요.' }[authMode]));
-    if (Object.keys(ctxState.p).length) p.appendChild($('p', null, '<b>지금 만든 플랜은 그대로 있어요</b> — 로그인한 뒤 플랜의 「저장」을 누르면 내 여행에 남아요.'));
+    if (pendingNote) p.appendChild(pendingNote);
+    else if (Object.keys(ctxState.p).length) p.appendChild($('p', null, '<b>지금 만든 플랜은 그대로 있어요</b> — 로그인한 뒤 플랜의 「저장」을 누르면 내 여행에 남아요.'));
     if (joinPending) p.appendChild($('p', null, '<b>초대받은 여행이 있어요</b> — 로그인하면 바로 열려요.'));
     if (mailSent) {
       p.appendChild($('p', null, `<b>${esc(mailSent)}</b> — 메일의 링크를 누르면 여기로 돌아와요. 안 보이면 스팸함도 확인해 주세요.`));
@@ -252,6 +267,7 @@ function renderLogin({ $, side, store, render, state: ctxState, joinPending, aut
     p.appendChild($('p', 'muted', '메일(로그인 링크·가입 확인·재설정)은 시간당 몇 통으로 제한돼 있어요. 안 오면 잠시 뒤 다시 해 주세요.'));
   } else {
     p.appendChild($('h2', null, '내 여행'));
+    if (pendingNote) p.appendChild(pendingNote);
     p.appendChild($('p', null, '여행별로 플랜·살 것·사진을 모아 둔다. 지금은 <b>이 브라우저 안에만</b> 저장된다(기기를 바꾸면 안 보인다).'));
     const row = $('div', 'row');
     const inp = $('input', 'text'); inp.type = 'text'; inp.placeholder = '이름'; inp.maxLength = 40; inp.value = guestName; inp.oninput = () => { guestName = inp.value; };   // 치는 중에 화면이 다시 그려져도 이름이 남게
@@ -274,7 +290,7 @@ function renderList(ctx) {
     legs = [...legs].sort((x, y) => (x.dt || '').localeCompare(y.dt || ''));
     const end = legs.at(-1), endDt = end.dt && new Date(Date.parse(end.dt) + (end.d - 1) * 864e5).toISOString().slice(0, 10);
     name ||= legs.map(st => CITIES[st.c]).join('·') + (legs[0].dt ? ` ${md(legs[0].dt)}–${md(endDt)}` : '');
-    const pr = await store.createProject({ name, city: legs[0].c, hash: legs.map(st => encode({ ...st, tab: 'plan', pr: null, lg: 0 })).join('\n') });
+    const pr = await store.createProject({ name, city: legs[0].c, hash: legs.map(planHash).join('\n') });
     setState({ pr: pr.id });
   };
   const fail = (el, e) => { el.textContent = `만들지 못했어요 — ${e.message || e}`; };
@@ -323,17 +339,14 @@ function renderList(ctx) {
     const card = $('a', 'card trip'); card.href = '#';
     card.innerHTML = `<img src="${esc(ci.image || '')}" alt="" loading="lazy"><div class="cap"><b>${esc(p.name)}${p.id === user.prefs?.lastPr ? ' · 최근' : ''}</b><span>${legsOf(p.hash).map(h => esc(CITIES[decode('#' + h).c] || '')).join(' → ')} · 사진 ${p.photos.length} · 살 것 ${p.shopping.filter(x => !x.done).length} · ${fmtDate(p.updatedAt)}</span></div>`;
     card.onclick = e => { e.preventDefault(); setState({ pr: p.id }); };
-    if (ctx.editing) ctx.cardTools(card, p, store, render);   // 헤더 ✎ 고치기가 켜져 있으면 이름·삭제
+    ctx.cardTools(card, p, store, render);   // 이름·삭제
     grid.appendChild(card);
   }
   side.appendChild(grid);
 }
 
-// 플랜만 담은 해시 (탭·여행 id 제외)
-const planHash = st => encode({ ...st, tab: 'plan', pr: null });
-
 async function renderProject(ctx) {
-  const { state, setState, $, side, store, project: p, CITIES, render, map, INDEX, loadCity, plan, resolvePlaces, hm, setStep, canEdit = true, isOwner = true, saveToProject } = ctx;
+  const { state, setState, $, side, store, project: p, CITIES, render, map, INDEX, loadCity, plan, resolvePlaces, canEdit = true, isOwner = true, saveToProject } = ctx;
   const ci = INDEX?.cities?.[p.city] || {};
   const legs = legsOf(p.hash).map(h => decode('#' + h));
   const crumb = $('nav', 'crumb');
@@ -370,7 +383,7 @@ async function renderProject(ctx) {
     if (!places.length) sum.appendChild($('p', 'muted', '아직 고른 장소가 없어요. 「플랜 열기」로 가서 고르면 여기 노선이 떠요.'));
     else {
       const start = st.s || { lat: cd.center[0], lng: cd.center[1] };
-      const perDay = Object.fromEntries(Object.entries(st.ds || {}).map(([k, d]) => [k, { dayStart: d.t, dayEnd: d.e, pref: d.v, start: d.s }]));
+      const perDay = perDayOf(st);
       const res = plan(places, { days: st.d, start, dayStart: st.t, dayEnd: st.e, pref: st.v, legs: st.l, manual: st.o, perDay, algo: st.a });
       const lines = $('div', 'v2lines'), bounds = [[start.lat, start.lng]], css = getComputedStyle(document.body);
       const key = `${p.id}:${li}`, sel = tripDay.get(key) ?? null;
@@ -401,8 +414,7 @@ async function renderProject(ctx) {
         hd.appendChild(fold); ol.hidden = tripFold.has(fk);
         if (sel !== null && i !== sel) return;
         const s0 = perDay[i]?.start || start;
-        map.line('route', [[s0.lat, s0.lng], ...day.stops.map(x => [x.place.lat, x.place.lng])], { color: col, weight: 4, opacity: 0.85 });
-        day.stops.forEach((x, k) => { map.html('route', x.place, `<div class="st" style="--c:${col}"><i>${k + 1}</i><span>${esc(x.place.name)}</span></div>`, { title: `${hm(x.arrive)} ${x.place.name}` }); bounds.push([x.place.lat, x.place.lng]); });
+        drawDayRoute(map, day, s0, col, bounds);
       });
       sum.appendChild(lines);
       if (res.dropped.length) sum.appendChild($('p', 'muted', `시간이 모자라 뺀 곳 ${res.dropped.length}: ${res.dropped.map(x => esc(x.place.name)).join(', ')}`));
@@ -418,15 +430,15 @@ async function renderProject(ctx) {
   const add = $('div', 'row');
   const inp = $('input', 'text'); inp.type = 'text'; inp.placeholder = '살 것 — 가이드의 기념품에서 「담기」로도 들어와요'; inp.maxLength = 80;
   const ab = $('button', 'btn sm', '추가'); ab.type = 'button';
-  const addRun = async () => { const t = inp.value.trim(); if (!t) return; await store.updateProject(p.id, { shopping: [...p.shopping, { text: t, done: false }] }); render(); };
+  const addRun = async () => { const t = inp.value.trim(); if (!t) return; await store.updateProject(p.id, { shopping: [...p.shopping, { text: t, done: false }] }, { expect: p.version }); render(); };
   ab.onclick = addRun; inp.onkeydown = e => { if (e.key === 'Enter') addRun(); };
   add.append(inp, ab); shop.appendChild(add);
   p.shopping.forEach((it, i) => {
     const r = $('div', 'row');
     const cb = $('input'); cb.type = 'checkbox'; cb.checked = it.done; cb.id = 'sh-' + i;
-    cb.onchange = async () => { const s = p.shopping.map((x, j) => j === i ? { ...x, done: cb.checked } : x); await store.updateProject(p.id, { shopping: s }); render(); };
+    cb.onchange = async () => { const s = p.shopping.map((x, j) => j === i ? { ...x, done: cb.checked } : x); await store.updateProject(p.id, { shopping: s }, { expect: p.version }); render(); };
     const lab = $('label', null, esc(it.text)); lab.htmlFor = cb.id; if (it.done) lab.style.cssText = 'text-decoration:line-through;color:var(--faint)';
-    const x = $('button', 'btn sm', '×'); x.type = 'button'; x.onclick = async () => { await store.updateProject(p.id, { shopping: p.shopping.filter((_, j) => j !== i) }); render(); };
+    const x = $('button', 'btn sm', '×'); x.type = 'button'; x.onclick = async () => { await store.updateProject(p.id, { shopping: p.shopping.filter((_, j) => j !== i) }, { expect: p.version }); render(); };
     r.append(cb, lab, x); shop.appendChild(r);
   });
   side.appendChild(shop);

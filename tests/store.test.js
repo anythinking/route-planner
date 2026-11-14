@@ -50,3 +50,12 @@ test('LocalStore: 탈퇴하면 사용자와 여행이 모두 지워진다', asyn
   assert.equal(await s.user(), null);
   assert.deepEqual(await s.listProjects(), []);
 });
+
+test('LocalStore: 로그아웃하며 wipe 를 고르면 rp. 로 시작하는 저장이 0개, 안 고르면 여행이 남는다', async () => {
+  const m = new Map(); const st = { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), key: i => [...m.keys()][i] ?? null, get length() { return m.size; } };
+  const s = new LocalStore(st); await s.signIn({ name: '영철' });
+  await s.createProject({ name: '런던', city: 'london' }); st.setItem('rp.pack.anon', '{}'); st.setItem('other.app', '1');
+  await s.signOut(); assert.equal((await s.listProjects()).length, 1);
+  await s.signIn({ name: '영철' }); await s.signOut({ wipe: true });
+  assert.deepEqual([...m.keys()], ['other.app']);
+});

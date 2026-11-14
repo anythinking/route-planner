@@ -1,15 +1,16 @@
 import { plan, hm, ALGOS } from './engine.js';
 import { distanceKm } from './travel.js';
-import { decode, encode, DEFAULTS, TABS, PAGES, resolvePlaces, legsOf, withLeg } from './state.js';
+import { decode, encode, DEFAULTS, TABS, PAGES, resolvePlaces, legsOf, withLeg, freshPlan, removeUserPlace, planHash } from './state.js';
 import { renderPage } from './pages.js';
-import { esc } from './html.js';
-import { search } from './search.js';
-import { LocalStore } from './store.js';
+import { esc, stepper } from './html.js';
+import { search, matchLocal, notNear } from './search.js';
+import { LocalStore, moveTrips } from './store.js';
 import { renderMine } from './mine.js';
 import { SUPABASE, FEATURES } from './config.js';
-import { createMap } from './map.js';
+import { createMap, drawDayRoute } from './map.js';
 import { chat } from './ai.js';
 import { tagEdits } from './edits.js';
+import * as ops from './plan-ops.js';
 
 // 도시 색인 (data/cities.json): 지역 → 도시. CITIES는 {id: 이름} 평면 지도.
 const INDEX = await fetch('data/cities.json' + (new URL(import.meta.url).search || ''), { credentials: 'same-origin', mode: 'cors' }).then(r => r.json()).catch(() => ({ regions: [], cities: {} }));   // 홈을 그리는 데 꼭 필요한 유일한 선행 로드
@@ -18,12 +19,12 @@ const REGIONS = INDEX.regions;
 const MODE = { walk: '도보', metro: '지하철', taxi: '택시', car: '차', custom: '직접' };
 const TAB_LABEL = { home: '홈', plan: '플랜', guide: '가이드', mine: '내 여행' };
 // 계정 서버가 설정돼 있으면 Supabase, 아니면(또는 못 불러오면) 브라우저 저장
-let store = new LocalStore();
+let store = withInvalidation(new LocalStore());
 let storeIsFinal = !SUPABASE.url || new URLSearchParams(location.search).has('local');   // ?local=1 이면 브라우저 저장으로 (개발·시험용)
 const storeReady = (async () => {
   if (storeIsFinal) return;
-  try { const { SupabaseStore } = await import('./store-supabase.js'); store = new SupabaseStore(); store.onChange = () => { projectsCache = null; render(); }; }
-  catch (e) { console.warn('계정 서버 연결 실패 — 브라우저 저장으로 간다', e); }
+  try { const { connectSupabase } = await import('./store-supabase.js'); store = withInvalidation(await connectSupabase()); store.onChange = () => { projectsCache = null; render(); }; }
+  catch (e) { console.warn('계정 서버 연결 실패 — 브라우저 저장으로 간다', e); localOnlyNotice(); }
   storeIsFinal = true; projectsCache = null; render();   // 준비되면 로그인 상태로 다시 그린다
 })();
 // 여행 목록은 한 번 받아 두고, 뭔가 바꿀 때만 다시 받는다 — 클릭마다 서버에 묻지 않으려고
@@ -36,7 +37,7 @@ async function listProjectsCached() {
 }
 const MUTATING = /^(create|update|delete|add|remove|accept|signIn|signOut)/;
 function withInvalidation(s) {   // 바꾸는 메서드가 끝나면 캐시를 비운다
-  return new Proxy(s, { get(t, k) { const v = t[k]; if (typeof v !== 'function' || !MUTATING.test(String(k))) return typeof v === 'function' ? v.bind(t) : v; return async (...a) => { const r = await v.apply(t, a); projectsCache = null; curProject = null; return r; }; } });
+  return new Proxy(s, { get(t, k) { const v = t[k]; if (typeof v !== 'function' || !MUTATING.test(String(k))) return typeof v === 'function' ? v.bind(t) : v; return async (...a) => { try { return await v.apply(t, a); } finally { projectsCache = null; if (k !== 'updateUser') curProject = null; } }; } });   // 실패해도 비운다 — 충돌이면 새로 받아 와야 한다
 }
 let sunOpen = false;   // 지도 귀퉁이 ☀로 여닫는다
 const DAY_COLORS = ['--d1','--d2','--d3','--d4','--d5','--d6','--d7','--d8','--d9','--d10'];
@@ -45,11 +46,14 @@ const $ = (t, c, h) => { const e = document.createElement(t); if (c) e.className
 let state = decode(location.hash);
 // 메일 링크(로그인·가입 확인·비밀번호 재설정)로 막 돌아왔다 — #토큰은 Supabase가 읽고 지우니 건드리지 않고, 화면만 내 여행으로
 const authLanding = /(^|[#&])(access_token|error_description)=/.test(location.hash);
-let authNote = decodeURIComponent((location.hash.match(/error_description=([^&]+)/) || [])[1] || '').replace(/\+/g, ' ');
+let authNote = ''; try { authNote = decodeURIComponent((location.hash.match(/error_description=([^&]+)/) || [])[1] || '').replace(/\+/g, ' '); } catch {}   // 깨진 %값이 와도 앱은 뜬다
 if (authLanding) state = { ...state, tab: 'mine' };
 let step = 2;                // 2 장소 고르기 · 3 결과 (설정은 항상 위에 떠 있다)
 let lastStep = 0;            // 0 = 첫 렌더. 단계가 바뀔 때만 지도 뷰를 맞춘다
 let pickStart = false;       // 켜지면 다음 지도 클릭이 출발점이 된다
+let anchorPick = false;      // 마지막으로 누른 곳이 담기 목록 안인가 — 다시 그린 뒤 목록 자리를 지킬지
+document.addEventListener('pointerdown', e => { anchorPick = !!e.target.closest?.('.v2pickbox'); }, true);
+document.addEventListener('keydown', e => { anchorPick = !!e.target.closest?.('.v2pickbox'); }, true);
 let pickPhotoFn = null;      // 켜지면 다음 지도 클릭이 사진 위치가 된다
 let city = null;                 // data/<c>.json 내용
 let curUser = null;              // 로그인한 사람 (store.user())
@@ -57,11 +61,50 @@ let curProject = null;           // 플랜 탭에서 열어 둔 여행(이름표
 // 지금 플랜을 여행에 저장 — 바뀐 장소에 내 이름표를 붙인다
 async function saveToProject(pid) {
   const prev = await store.getProject(pid); if (!prev) throw new Error('여행이 없어요');
-  const i = state.lg || 0, leg = encode({ ...state, tab: 'plan', pr: null, lg: 0 });
+  const i = state.lg || 0, leg = planHash(state);
   const edits = tagEdits(legsOf(prev.hash)[i], leg, prev.edits, curUser?.name || '나');
-  const p = await store.updateProject(pid, { city: i === 0 ? state.c : prev.city, hash: withLeg(prev.hash, i, leg), edits, lastEditedBy: curUser?.name || null });
+  const p = await store.updateProject(pid, { city: i === 0 ? state.c : prev.city, hash: withLeg(prev.hash, i, leg), edits, lastEditedBy: curUser?.name || null }, { expect: prev.version });
   curProject = p; return p;
 }
+// 저장 안 된 변경 — 열어 둔 여행(고칠 수 있는 것)의 지금 구간과 화면의 플랜이 다르면. 저장 단추에 점, 창을 닫으면 경고
+function planDirty() {
+  if (state.tab !== 'plan' || !state.pr || !curUser || curProject?.id !== state.pr) return false;
+  const mine = curProject.ownerId === curUser.id || projectsCache?.data?.find(p => p.id === state.pr)?.role === 'editor';
+  return mine && planHash(state) !== planHash(decode('#' + legsOf(curProject.hash)[state.lg || 0]));
+}
+window.addEventListener('beforeunload', e => { if (planDirty()) { e.preventDefault(); e.returnValue = ''; } });
+// 로그인 전에 「여행으로 저장」을 누른 플랜 — 로그인(가입) 뒤 내 여행에서 저장할지 묻는다. 메일 링크는 새 탭으로 열리니 localStorage 에 둔다
+const PENDING = 'rp.pendingPlan', PENDING_DAYS = 7;
+function readPending() { try { const v = JSON.parse(localStorage.getItem(PENDING) || 'null'); return v?.hash && Date.now() - v.at < PENDING_DAYS * 864e5 ? v : null; } catch { return null; } }
+function clearPending() { try { localStorage.removeItem(PENDING); } catch {} }
+// 내 여행 목록 위 — 로그인 전 플랜 저장 · 이 브라우저에만 있던 여행 옮기기
+async function renderCarryOver(host) {
+  const boxes = [];
+  const pend = readPending();
+  if (pend) {
+    const box = $('div', 'panel carry pending'); const label = `${CITIES[pend.c] || pend.c} ${pend.d}일`;
+    box.appendChild($('p', null, `<b>로그인 전에 만든 플랜이 있어요</b> — ${esc(label)}. 여행으로 저장할까요?`));
+    const r = $('div', 'row'); const inp = $('input', 'text'); inp.type = 'text'; inp.value = label; inp.maxLength = 60; inp.setAttribute('aria-label', '여행 이름');
+    const ok = $('button', 'btn sm primary', '여행으로 저장'); ok.type = 'button'; const no = $('button', 'btn sm', '버리기'); no.type = 'button'; const msg = $('span', 'muted', '');
+    ok.onclick = async () => { ok.disabled = true; try { const p = await store.createProject({ name: inp.value.trim() || label, city: pend.c, hash: pend.hash }); clearPending(); setState({ pr: p.id, tab: 'mine' }); } catch (e) { ok.disabled = false; msg.textContent = `저장하지 못했어요 — ${e.message || e}`; } };
+    no.onclick = () => { clearPending(); render(); };
+    r.append(inp, ok, no, msg); box.appendChild(r); boxes.push(box);
+  }
+  let skip = false; try { skip = !!sessionStorage.getItem('rp.importSkip'); } catch {}
+  if (store.kind === 'supabase' && !skip) {
+    const local = new LocalStore(); const n = (await local.listProjects().catch(() => [])).length;
+    if (n) {
+      const box = $('div', 'panel carry import');
+      box.appendChild($('p', null, `<b>이 브라우저에만 저장된 여행 ${n}개</b>가 있어요. 계정으로 옮기면 다른 기기에서도 열려요.`));
+      const r = $('div', 'row'); const go = $('button', 'btn sm primary', '계정으로 옮기기'); go.type = 'button'; const no = $('button', 'btn sm', '그대로 두기'); no.type = 'button'; const msg = $('span', 'muted', '');
+      go.onclick = async () => { go.disabled = true; msg.textContent = '옮기는 중…'; try { await moveTrips(local, store); render(); } catch (e) { go.disabled = false; msg.textContent = `다 옮기지 못했어요 — ${e.message || e} (옮긴 것은 계정에 있고, 남은 것은 다시 누르면 이어서 옮겨요)`; } };
+      no.onclick = () => { try { sessionStorage.setItem('rp.importSkip', '1'); } catch {} render(); };
+      r.append(go, no, msg); box.appendChild(r); boxes.push(box);
+    }
+  }
+  host.prepend(...boxes);
+}
+
 // 초대 링크(#join=토큰)로 들어온 경우
 function pendingJoin() { const m = location.hash.match(/[#&]join=([A-Za-z0-9]+)/); if (m) { try { sessionStorage.setItem('rp.join', m[1]); } catch {} history.replaceState(null, '', location.hash.replace(/[#&]join=[A-Za-z0-9]+/, '')); } try { return sessionStorage.getItem('rp.join'); } catch { return null; } }
 const cache = {};
@@ -119,17 +162,18 @@ document.getElementById('btn3d').onclick = () => { const on = !map.is3D(); map.s
 
 // 화면 이동(탭·여행·도시)은 브라우저 기록에 쌓아 뒤로가기가 되게 하고, 플랜 고치기는 되돌리기 스택에 쌓는다
 const undoStack = [];
+let dayCfgOpen = null;   // 펼쳐 둔 날 「설정」 — 안의 단추를 눌러 다시 그려도 열려 있게
 let navTop = false;   // 화면을 옮겼으면 옛 스크롤 자리를 지키지 않는다 — 휴대폰에서 새 화면이 아래로 내려간 채 열렸다
 const NAV_KEYS = ['tab', 'pr', 'c'];
 export function setState(patch) {
-  if ('pr' in patch && patch.pr && patch.pr !== state.pr && curUser) store.updateUser({ prefs: { lastPr: patch.pr } }).catch(() => {});   // 마지막 여행 기억
+  if ('pr' in patch && patch.pr && patch.pr !== state.pr && curUser && curUser.prefs?.lastPr !== patch.pr) store.updateUser({ prefs: { lastPr: patch.pr } }).catch(() => {});   // 마지막 여행 기억
   const nav = NAV_KEYS.some(k => k in patch && patch[k] !== state[k]);
-  if (('c' in patch && patch.c !== state.c) || ('lg' in patch && patch.lg !== state.lg)) { hidden.clear(); pin = null; askSave = false; legCustom = null; atEdit = null; results = null; query = ''; searchErr = ''; }   // 다른 도시의 검색 결과·고치기 상태가 남지 않게
+  if (('c' in patch && patch.c !== state.c) || ('lg' in patch && patch.lg !== state.lg)) { hidden.clear(); pin = null; askSave = false; legCustom = null; atEdit = null; results = null; query = ''; searchErr = ''; dayCfgOpen = null; }   // 다른 도시의 검색 결과·고치기 상태가 남지 않게
   const before = encode(state);
   state = { ...state, ...patch };
   const after = encode(state);
   if (after === before) { render(); return; }
-  if (nav) { history.pushState({ from: before }, '', '#' + after); navTop = true; }   // 들어온 곳을 남겨 backTo가 되짚게, 새 화면은 맨 위부터
+  if (nav) { history.pushState({ from: before }, '', '#' + after); navTop = true; undoStack.length = 0; hideToast(); }   // 화면을 옮기면 앞 화면의 알림(되돌리기)은 거둔다 — 되돌릴 기록도 비었다   // 들어온 곳을 남겨 backTo가 되짚게, 새 화면은 맨 위부터
   else { undoStack.push(before); if (undoStack.length > 50) undoStack.shift(); history.replaceState(history.state, '', '#' + after); }
   render();
 }
@@ -145,14 +189,6 @@ export function loadCity(id) {
   if (!cache[id]) cache[id] = fetch(`data/${id}.json`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
     .catch(e => { delete cache[id]; throw e; });
   return cache[id];
-}
-
-function stepper(val, onDelta, fmt = v => v) {
-  const w = $('span', 'stepper');
-  const a = $('button', null, '−'); a.type = 'button'; a.onclick = () => onDelta(-1);
-  const v = $('span', 'val', fmt(val));
-  const b = $('button', null, '+'); b.type = 'button'; b.onclick = () => onDelta(1);
-  w.append(a, v, b); return w;
 }
 
 function renderTabs() {
@@ -193,7 +229,7 @@ function renderSettings(side) {   // 기본값(시간·이동·출발점) + 해�
   }
   p.appendChild(row3);
   const row4 = $('div', 'row regions'); row4.appendChild($('span', 'muted', '출발점'));
-  const pick = $('button', 'btn sm' + (pickStart ? ' primary' : ''), pickStart ? '지도를 눌러 주세요…' : (state.s ? '출발점 옮기기' : '지도에서 찍기'));
+  const pick = $('button', 'btn sm' + (pickStart ? ' primary' : ''), pickStart ? '지도를 눌러 주세요…' : (state.s ? '출발점 옮기기' : '숙소 위치 고르기'));
   pick.type = 'button'; pick.onclick = () => { pickStart = !pickStart; render(); };
   row4.appendChild(pick);
   row4.appendChild($('span', 'muted', state.s ? `${state.s.lat.toFixed(4)}, ${state.s.lng.toFixed(4)}` : '안 찍으면 도심에서 출발'));
@@ -273,7 +309,7 @@ function renderHome(side, projects, pub = []) {
   sr.appendChild(inp); hero.appendChild(sr);
   side.appendChild(hero);
 
-  const openCity = id => { step = 2; setState({ c: id, p: {}, m: [], u: [], s: null, l: {}, o: null, pr: null, tab: 'plan', v: INDEX.cities[id]?.pref || 'transit' }); };   // 지하철이 없는 도시(세부)는 택시 위주가 기본
+  const openCity = id => { step = 2; setState(freshPlan(id, { prefs: curUser?.prefs, cityPref: INDEX.cities[id]?.pref })); };   // 계정의 기본 설정으로 연다. 지하철이 없는 도시(세부)는 택시 위주가 이긴다
   for (const r of REGIONS) {
     const sec = $('section', 'region'); sec.dataset.region = r.id;
     sec.appendChild($('h3', null, esc(r.name)));
@@ -298,7 +334,7 @@ function renderHome(side, projects, pub = []) {
       const card = $('a', 'card trip'); card.href = '#';
       card.innerHTML = `<img src="${esc(c.image || '')}" alt="" loading="lazy"><div class="cap"><b>${esc(p.name)}</b><span>${esc(c.name || p.city)} · 사진 ${p.photos.length}${p.id === curUser.prefs?.lastPr ? ' · 최근' : ''}</span></div>`;
       card.onclick = e => { e.preventDefault(); setState({ pr: p.id, tab: 'mine' }); };
-      if (editing) cardTools(card, p);
+      cardTools(card, p);
       grid.appendChild(card);
     }
     sec.appendChild(grid);
@@ -406,6 +442,7 @@ async function render() {
   document.querySelector('.layout').classList.toggle('nomap', !(state.tab === 'plan' || (state.tab === 'mine' && state.pr)));   // 지도는 플랜, 그리고 여행을 열어 둔 내 여행에서
   document.getElementById('sunbox').hidden = state.tab !== 'plan' || !sunOpen;
   document.getElementById('btnsun').hidden = state.tab !== 'plan';
+  if (state.tab !== 'plan') { mountPlanBar(null); mountLegend(null); }
   // 계정 서버가 아직이면 기다리지 않고 그린다(storeReady가 끝나면 다시 그린다). 확인이 3초 넘게 안 끝나면 일단 로그아웃 상태로
   try { curUser = storeIsFinal ? await Promise.race([store.user(), new Promise(r => setTimeout(() => r(null), 3000))]) : null; } catch { curUser = null; }
   if (seq !== renderSeq) return;
@@ -431,7 +468,8 @@ async function render() {
   catch (e) { renderTabs(); side.innerHTML = ''; side.appendChild($('div', 'panel', `<h2>데이터를 못 불러왔어요</h2><p>${esc(CITIES[state.c])} 장소 정보를 읽지 못했어요. 네트워크를 확인하고 새로고침해 주세요.</p>`)); return; }
   if (lastStep === 0 && resolvePlaces(state, city).length) step = 3;   // 공유 링크는 결과로 바로 연다 (도시 가드 뒤에 판단)
   renderTabs();
-  const sy = window.scrollY, st = side.scrollTop;        // 다시 그리는 동안 스크롤 자리를 지킨다
+  let sy = window.scrollY, st = side.scrollTop;          // 다시 그리는 동안 스크롤 자리를 지킨다
+  const pickTop0 = anchorPick && state.tab === 'plan' ? side.querySelector('.v2pickbox')?.getBoundingClientRect().top ?? null : null;
   side.style.minHeight = side.offsetHeight + 'px';
   side.innerHTML = '';
   map.clear('places'); map.clear('route');
@@ -441,8 +479,11 @@ async function render() {
   // 초대 링크로 왔고 로그인돼 있으면 멤버로 들어가 그 여행을 연다
   const join = pendingJoin();
   if (join && curUser) {
-    try { const pid = await store.acceptInvite(join, curUser.name); sessionStorage.removeItem('rp.join'); setState({ pr: pid, tab: 'mine' }); return; }
-    catch (e) { sessionStorage.removeItem('rp.join'); alert(`초대를 받지 못했어요 — ${e.message || e}`); }
+    sessionStorage.removeItem('rp.join');   // 묻는 것은 한 번 — 거절하면 링크를 다시 열어야 한다
+    if (confirm('초대 링크로 들어왔어요. 이 여행에 참여할까요?\n참여하면 여행을 같이 쓰는 사람들에게 내 이름이 보여요.')) {
+      try { const pid = await store.acceptInvite(join, curUser.name); setState({ pr: pid, tab: 'mine' }); return; }
+      catch (e) { alert(`초대를 받지 못했어요 — ${e.message || e}`); }
+    }
   }
   if (join && !curUser && state.tab !== 'mine') { setState({ tab: 'mine' }); return; }
 
@@ -459,7 +500,8 @@ async function render() {
     curProject = project;
     // 떼어 둔 상자에 그렸다가 마지막에 한 번에 바꿔 끼운다 — 그리는 도중 render가 또 불리면 두 벌이 섞여 붙었다
     const out = document.createElement('div');
-    await renderMine({ state, setState, city, $, side: out, store: withInvalidation(store), user: curUser, projects, project, canEdit, isOwner, CITIES, INDEX, loadCity, plan, resolvePlaces, hm, render, map, accountOpen: state.tab === 'account', backTo, setStep: n => { step = n; }, pickPhoto: fn => { pickPhotoFn = fn; }, fitPhotos: pts => { if (pts.length) map.fitBounds(pts, 40); }, saveToProject, joinPending: !!join, authNote, editing, cardTools });
+    await renderMine({ state, setState, city, $, side: out, store, user: curUser, projects, project, canEdit, isOwner, CITIES, INDEX, loadCity, plan, resolvePlaces, render, map, accountOpen: state.tab === 'account', backTo, pickPhoto: fn => { pickPhotoFn = fn; }, fitPhotos: pts => { if (pts.length) map.fitBounds(pts, 40); }, saveToProject, joinPending: !!join, authNote, cardTools, pendingPlan: readPending() });
+    if (curUser && state.tab === 'mine' && !state.pr) await renderCarryOver(out);
     if (seq !== renderSeq) return;
     side.replaceChildren(...out.childNodes);
     bindMapClick(null); drawStart();
@@ -471,6 +513,12 @@ async function render() {
   if (state.pr && (!curProject || curProject.id !== state.pr)) { try { curProject = await store.getProject(state.pr); } catch { curProject = null; } if (seq !== renderSeq) return; }
   if (!state.pr) curProject = null;
   renderPlan(side, entering);
+  // 담기 목록에서 고르면 위의 노선이 늘어 목록이 밀려 내려간다 — 누른 줄이 손가락 밑에 그대로 있게 그만큼 따라 내린다
+  if (pickTop0 != null && !navTop) {
+    side.scrollTop = st; window.scrollTo(0, sy);
+    const t1 = side.querySelector('.v2pickbox')?.getBoundingClientRect().top;
+    if (t1 != null) { if (getComputedStyle(side).overflowY === 'visible') sy += t1 - pickTop0; else st += t1 - pickTop0; }
+  }
   restoreScroll(side, sy, st);
 }
 function restoreScroll(side, sy, st) {
@@ -484,37 +532,15 @@ const WEIGHT_LABEL = { 1: '1순위 — 이 도시를 대표', 2: '2순위', 3: '
 
 let activeDay = 0;   // 장소 고르기에서 「여기에 추가」로 찍어 둔 날 (화면 상태)
 // 날짜별 설정(ds) → 엔진의 perDay 꼴
-function perDay() { const out = {}; for (const [k, d] of Object.entries(state.ds || {})) out[k] = { dayStart: d.t, dayEnd: d.e, pref: d.v, start: d.s }; return out; }
-function setDay(i, patch) { const ds = { ...(state.ds || {}) }; const cur = { ...(ds[i] || {}), ...patch }; for (const k of Object.keys(cur)) if (cur[k] == null) delete cur[k]; if (Object.keys(cur).length) ds[i] = cur; else delete ds[i]; setState({ ds: Object.keys(ds).length ? ds : null }); }
+const perDay = () => ops.perDay(state);
+const setDay = (i, patch) => setState(ops.setDay(state, i, patch));
 let pickDayStart = null;   // 「이 날 출발점 찍기」 중인 날
 
-// 지금 배정: 직접 정한 o가 있으면 그것(새로 고른 곳은 활성 날에 붙임), 없으면 자동 계획의 결과
-function assignment() {
-  const places = resolvePlaces(state, city); const ids = places.map(p => p.id);
-  if (state.o) {
-    const days = state.o.map(d => d.filter(id => ids.includes(id)));
-    while (days.length < state.d) days.push([]);
-    const seen = new Set(days.flat()); const left = ids.filter(id => !seen.has(id));
-    if (left.length) days[Math.min(activeDay, days.length - 1)].push(...left);
-    return { days, auto: false, dropped: [] };
-  }
-  if (!places.length) return { days: Array.from({ length: state.d }, () => []), auto: true, dropped: [] };
-  const start = state.s || { lat: city.center[0], lng: city.center[1] };
-  const res = plan(places, { days: state.d, start, dayStart: state.t, dayEnd: state.e, pref: state.v, legs: state.l, perDay: perDay(), algo: state.a });
-  const days = res.days.map(d => d.stops.map(s => s.place.id)); while (days.length < state.d) days.push([]);
-  return { days, auto: true, dropped: res.dropped.map(x => x.place.id) };
-}
-// 직접 모드로 전환 — 지금 자동 배정을 o로 굳힌다
-function makeManual() { if (state.o) return state.o; const a = assignment(); const days = a.days.map(d => [...d]); if (a.dropped.length) days[days.length - 1].push(...a.dropped); return days; }
-
-function togglePlace(id) {
-  const p = { ...state.p }, m = state.m.filter(x => x !== id);
-  let o = state.o ? state.o.map(d => d.filter(x => x !== id)) : null;
-  const at = { ...state.at }; delete at[id];
-  if (id in p) delete p[id];
-  else { p[id] = city.places.find(x => x.id === id).default; if (o) { while (o.length <= activeDay) o.push([]); o[activeDay].push(id); } }
-  setState({ p, m, o, at });
-}
+// 배정·고르기 — 계산은 plan-ops.js, 여기선 지금 상태와 활성 날을 넘겨 적용만 한다
+const assignment = () => ops.assignment(state, city, { activeDay });
+const makeManual = () => ops.makeManual(state, city, { activeDay });
+// 고르면 어느 날에 들어갔는지 알린다 — 폰에선 담기 목록을 보는 동안 노선이 화면 밖이다
+const togglePlace = id => { const adding = !(id in state.p); setState(ops.togglePlace(state, city, id, { activeDay })); if (adding) { const d = dayOf(id); toast(d < 0 ? `${placeName(id)} — 시간이 모자라 빠졌어요(★로 꼭 넣기)` : `${placeName(id)} → ${d + 1}일차`, { undo: true }); } };
 // 내 장소 추가 — day가 숫자면 그날로(직접 배정으로 굳음), null이면 직접 모드일 때 활성 날, 자동 모드면 자동
 function addUserPlace(u, day = null) {
   const idx = state.u.length, id = `u${idx}`;
@@ -553,18 +579,42 @@ function renderDayCfg(i) {
   }
   return cfg;
 }
-// id를 i번째 날로 — 고른 적 없는 장소면 고르면서, 이미 다른 날에 있으면 옮기면서. 직접 배정으로 굳는다
 // id 를 i일차의 역 refId 앞(before=true)이나 뒤에 끼운다 — 끌어 놓기와 「옮기기」가 같이 쓴다
-function moveTo(id, i, refId, before) {
-  const o = makeManual().map(d => d.filter(x => x !== id)); while (o.length <= i) o.push([]);
-  const p = { ...state.p }; if (!id.startsWith('u') && !(id in p)) { const q = city.places.find(x => x.id === id); if (!q) return; p[id] = q.default; }
-  const at = o[i].indexOf(refId); o[i].splice(at < 0 ? o[i].length : at + (before ? 0 : 1), 0, id); activeDay = i; setState({ p, o });
+function moveTo(id, i, refId, before) { const from = dayOf(id); const r = ops.moveTo(state, city, id, i, refId, before); if (!r) return; activeDay = i; setState(r); movedToast(id, from, i); }
+function dropToDay(id, i) { const from = dayOf(id); const r = ops.dropToDay(state, city, id, i); if (!r) return; activeDay = i; setState(r); movedToast(id, from, i); }
+const dayOf = id => assignment().days.findIndex(d => d.includes(id));
+const placeName = id => city.places.find(p => p.id === id)?.name || state.u[Number(id.slice(1))]?.name || id;
+// 옮긴 뒤 — 노선이 화면 밖일 수 있어 무엇이 어디로 갔는지 알리고, 되돌리기를 손 닿는 곳에 둔다
+function movedToast(id, from, to) { toast(from === to ? `${placeName(id)} — ${to + 1}일차 안에서 순서를 바꿨어요` : `${placeName(id)} → ${to + 1}일차`, { undo: true }); }
+function hideToast() { const t = document.getElementById('toast'); if (t) t.hidden = true; }
+function toast(msg, { undo: canUndo = false } = {}) {
+  let t = document.getElementById('toast'); if (!t) { t = $('div', 'toast'); t.id = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+  t.innerHTML = `<span>${esc(msg)}</span>`;
+  if (canUndo) { const b = $('button', 'btn sm', '되돌리기'); b.type = 'button'; b.onclick = () => { t.hidden = true; undo(); }; t.appendChild(b); }
+  t.hidden = false; clearTimeout(toast.timer); toast.timer = setTimeout(() => { t.hidden = true; }, 5000);
 }
-function dropToDay(id, i) {
-  const o = makeManual().map(d => d.filter(x => x !== id)); while (o.length <= i) o.push([]);
-  const p = { ...state.p };
-  if (!id.startsWith('u') && !(id in p)) { const pl = city.places.find(x => x.id === id); if (!pl) return; p[id] = pl.default; }
-  o[i].push(id); activeDay = i; setState({ p, o });
+// 폰 — 담기 목록으로 내려가 있으면 위의 노선이 안 보인다. 목록이 화면 위쪽 절반까지 올라와 있으면 아래에 「N일 · M곳 — 일정 보기」 띠
+let planBarLabel = null;
+function syncPlanBar() {
+  const bar = document.getElementById('planbar'); if (!bar) return;
+  const pk = document.querySelector('.v2pickbox');
+  bar.hidden = !planBarLabel || !pk || pk.getBoundingClientRect().top > innerHeight / 2;
+}
+addEventListener('scroll', syncPlanBar, { passive: true });
+function mountPlanBar(label) {
+  planBarLabel = state.tab === 'plan' ? label : null;
+  let bar = document.getElementById('planbar');
+  if (planBarLabel && !bar) { bar = $('button', 'planbar'); bar.id = 'planbar'; bar.type = 'button'; bar.hidden = true; document.body.appendChild(bar); }
+  if (bar) { bar.innerHTML = planBarLabel ? `<b>${esc(planBarLabel)}</b> — 일정 보기 ↑` : ''; bar.onclick = () => document.querySelector('.v2lines')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  requestAnimationFrame(syncPlanBar);
+}
+// 지도 범례 — 날마다 번호가 1부터 다시 시작하니 색이 몇 일차인지 지도 위에 적는다
+function mountLegend(items) {
+  let lg = document.getElementById('maplegend');
+  if (!items || state.tab !== 'plan') { if (lg) lg.hidden = true; return; }
+  if (!lg) { lg = $('div', 'maplegend'); lg.id = 'maplegend'; document.getElementById('map').appendChild(lg); }
+  lg.innerHTML = items.filter(x => x.n).map(x => `<span${x.off ? ' class="off"' : ''} style="--c:var(${DAY_COLORS[x.i] || '--d1'})"><i></i>${x.i + 1}일차</span>`).join('');
+  lg.hidden = false;
 }
 
 let query = '', results = null, searching = false, searchErr = '';   // 검색 상자 상태 (화면 상태)
@@ -608,8 +658,7 @@ function renderAiBox(host) {
     const text = ta.value.trim(); if (!text || aiBusy) return;
     aiMsgs.push({ role: 'user', content: text }); aiBusy = true; ta.value = ''; render();
     try {
-      const session = store.sb ? (await store.sb.auth.getSession()).data.session : null;
-      const res = await chat({ session, city, places: city.places, state: { d: state.d, t: state.t, e: state.e, v: state.v, p: state.p, m: state.m }, messages: aiMsgs });
+      const res = await chat({ token: await store.accessToken(), city, places: city.places, state: { d: state.d, t: state.t, e: state.e, v: state.v, p: state.p, m: state.m }, messages: aiMsgs });
       aiMsgs.push({ role: 'assistant', content: res.reply || '(빈 답)' }); aiPending = res.apply && Object.keys(res.apply).length ? res.apply : null;
     } catch (e) { aiMsgs.push({ role: 'assistant', content: /Failed to fetch|아직 없/.test(e.message) ? 'AI 기능이 아직 준비되지 않았어요.' : `답을 받지 못했어요 — ${e.message || e}` }); }
     aiBusy = false; render();
@@ -624,12 +673,12 @@ function renderAiBox(host) {
 let dragId = null;
 let atEdit = null;   // 「이 시각부터」를 적는 중인 역 (화면 상태)
 let pickOpen = true;   // 담기 상자 접힘 (화면 상태)
+const notesOpen = new Set();   // 설명을 펼쳐 둔 장소 (화면 상태)
 const openGroups = new Map();   // 담기 묶음 펼침 — 「도시:묶음」 → 열림 (화면 상태)
 let lastFit = null;                     // 마지막으로 지도를 맞춘 점들 — 창 크기가 바뀌면 다시 맞춘다
 let pin = null;        // 지도에서 찍은 자리 {lat,lng} — 이름·시간을 적는 칸이 뜬다 (옛 prompt 둘 대신)
 let askSave = false;   // 「여행으로 저장」 이름 칸
 let legCustom = null;  // 분을 직접 적는 중인 구간 키
-const editing = true;   // 수정 모드가 기본 — 역·구간·날의 단추가 늘 붙는다 (고칠 것 11-08: 토글은 필요 없다)
 const ALGO_HINT = { area: '가까운 곳끼리 하루', route: '전체를 한 줄로 이어 날과 날 사이 되돌아가기가 적게', even: '날마다 체류·이동이 비슷하게 — 빈 날·짧은 날이 안 생겨요', priority: '꼭 가기·1순위부터 채우고, 자리가 없으면 낮은 순위가 빠져요' };
 let mapFitAsked = false;   // 날을 켜고 끈 뒤 지도를 보이는 날에 맞춘다
 function renderPlan(side, entering) {
@@ -655,10 +704,11 @@ function renderPlan(side, entering) {
   const un = $('button', 'btn sm', '↶ 되돌리기'); un.type = 'button'; un.title = '방금 한 것 되돌리기 (⌘Z)'; un.disabled = !undoStack.length; un.onclick = undo;
   head.appendChild(un);
   const sv = $('button', 'btn primary', state.pr && curUser ? '저장' : '여행으로 저장'); sv.type = 'button';
+  if (planDirty()) { sv.classList.add('dirty'); sv.title = '저장 안 된 변경이 있어요'; sv.setAttribute('aria-label', '저장 — 저장 안 된 변경이 있어요'); }
   sv.onclick = async () => {
-    if (!curUser) { setState({ tab: 'mine' }); return; }
+    if (!curUser) { try { localStorage.setItem(PENDING, JSON.stringify({ hash: planHash(state), c: state.c, d: state.d, at: Date.now() })); } catch {} setState({ tab: 'mine' }); return; }   // 로그인 뒤 내 여행에서 이 플랜을 저장할지 묻는다
     try {
-      if (state.pr) { await saveToProject(state.pr); sv.textContent = '저장했어요'; setTimeout(render, 600); }
+      if (state.pr) { await saveToProject(state.pr); sv.textContent = '저장했어요'; toast('저장했어요'); setTimeout(render, 600); }
       else { askSave = !askSave; render(); }
     } catch (e) { alert(`저장하지 못했어요 — ${e.message || e}`); }
   };
@@ -667,7 +717,8 @@ function renderPlan(side, entering) {
   const mi = (label, fn) => { const b = $('button', null, label); b.type = 'button'; b.onclick = () => { more.open = false; fn(); }; menu.appendChild(b); };
   mi('링크 복사', async () => { try { await navigator.clipboard.writeText(location.href); } catch { prompt('이 주소를 복사하세요', location.href); } });
   mi('하루 추가', () => setState({ d: Math.min(10, state.d + 1), o: state.o ? [...state.o.map(d => [...d]), []] : null }));
-  if (!a.auto) mi('자동으로 다시 나누기', () => setState({ o: null }));
+  const autoAgain = () => { setState({ o: null }); toast('직접 정한 배정을 지우고 자동으로 다시 나눴어요', { undo: true }); };
+  if (!a.auto) mi('자동으로 다시 나누기', autoAgain);
   mi('도시 바꾸기', () => setState({ tab: 'home' }));
   mi('플랜 비우기', () => { if (places.length && !confirm('고른 장소와 날짜 배정을 모두 지울까요? 「↶ 되돌리기」로 다시 살릴 수 있어요.')) return; setState({ p: {}, m: [], u: [], o: null, l: {}, ds: null, at: {} }); });
   const set = $('div', 'v2set'); renderSettings(set); menu.appendChild(set);
@@ -680,7 +731,7 @@ function renderPlan(side, entering) {
     const box = $('div', 'result ask'); box.appendChild($('div', null, '<b>여행 이름</b> <span class="muted">내 여행 목록에 이렇게 보여요</span>'));
     const r = $('div', 'row'); const inp = $('input', 'text'); inp.type = 'text'; inp.value = `${CITIES[state.c]} ${state.d}일`; inp.maxLength = 60;
     const ok = $('button', 'btn sm primary', '저장'); ok.type = 'button'; const no = $('button', 'btn sm', '취소'); no.type = 'button'; const msg = $('span', 'muted', '');
-    const go = async () => { const name = inp.value.trim(); if (!name) { inp.focus(); return; } ok.disabled = true; try { const p = await store.createProject({ name, city: state.c, hash: encode({ ...state, tab: 'plan', pr: null }) }); askSave = false; setState({ pr: p.id }); } catch (e) { ok.disabled = false; msg.textContent = `저장하지 못했어요 — ${e.message || e}`; } };
+    const go = async () => { const name = inp.value.trim(); if (!name) { inp.focus(); return; } ok.disabled = true; try { const p = await store.createProject({ name, city: state.c, hash: planHash(state) }); askSave = false; setState({ pr: p.id }); toast(`「${name}」 여행으로 저장했어요`); } catch (e) { ok.disabled = false; msg.textContent = `저장하지 못했어요 — ${e.message || e}`; } };
     ok.onclick = go; inp.onkeydown = e => { if (e.key === 'Enter') go(); if (e.key === 'Escape') { askSave = false; render(); } }; no.onclick = () => { askSave = false; render(); };
     r.append(inp, ok, no, msg); box.appendChild(r); side.appendChild(box);
     setTimeout(() => { inp.focus(); inp.select(); }, 30);
@@ -693,14 +744,14 @@ function renderPlan(side, entering) {
       for (const [k, label] of Object.entries(ALGOS)) { const b = $('button', 'chip', label); b.type = 'button'; b.title = ALGO_HINT[k]; b.setAttribute('aria-pressed', (state.a || 'area') === k); b.onclick = () => setState({ a: k }); ar.appendChild(b); }
     } else {
       ar.appendChild($('span', 'muted', '직접 정한 배정이에요'));
-      const b = $('button', 'chip', '자동으로 다시 나누기'); b.type = 'button'; b.onclick = () => setState({ o: null }); ar.appendChild(b);
+      const b = $('button', 'chip', '자동으로 다시 나누기'); b.type = 'button'; b.onclick = autoAgain; ar.appendChild(b);
     }
     side.appendChild(ar);
   }
   // 출발점(숙소) — 날마다 여기서 시작한다. 전엔 ⋯ 메뉴 안에만 있어 못 찾았다
   const sr = $('div', 'row regions startrow'); sr.appendChild($('span', 'muted', '출발점(숙소)'));
   sr.appendChild($('span', null, state.s ? `<b>${state.s.lat.toFixed(4)}, ${state.s.lng.toFixed(4)}</b>` : '<b>도심</b> <span class="muted">— 숙소를 찍으면 동선이 거기서 시작해요</span>'));
-  const sp = $('button', 'chip' + (pickStart ? ' on' : ''), pickStart ? '지도를 눌러 주세요…' : (state.s ? '지도에서 옮기기' : '지도에서 찍기')); sp.type = 'button'; sp.onclick = () => { pickStart = !pickStart; pin = null; render(); }; sr.appendChild(sp);
+  const sp = $('button', 'chip' + (pickStart ? ' on' : ''), pickStart ? '지도를 눌러 주세요…' : (state.s ? '숙소 위치 옮기기' : '숙소 위치 고르기')); sp.type = 'button'; sp.onclick = () => { pickStart = !pickStart; pin = null; render(); }; sr.appendChild(sp);
   if (state.s) { const sc = $('button', 'chip', '지우기'); sc.type = 'button'; sc.onclick = () => setState({ s: null }); sr.appendChild(sc); }
   sr.appendChild($('span', 'muted', '검색 결과의 「출발점으로」로도 정해요'));
   side.appendChild(sr);
@@ -733,7 +784,11 @@ function renderPlan(side, entering) {
       row.append(mustBtn, sel);
     } else { const d = pl.opts[pl.default]; if (d) row.appendChild($('span', 'muted dw', `${esc(d.label)} · ${d.min}분`)); }
     into.appendChild(row);
-    if (chosen && pl.note) { const note = $('p', 'muted note', pl.note); note.dataset.name = row.dataset.name; into.appendChild(note); }
+    if (chosen && pl.note) {   // 설명은 접어 둔다 — 고를 때마다 4~5줄씩 펼쳐져 노선이 화면 밖으로 밀렸다
+      const open = notesOpen.has(pl.id), nb = $('button', 'btn sm notebtn', open ? '설명 접기' : '설명'); nb.type = 'button'; nb.setAttribute('aria-expanded', open);
+      nb.onclick = () => { open ? notesOpen.delete(pl.id) : notesOpen.add(pl.id); render(); }; row.appendChild(nb);
+      if (open) { const note = $('p', 'muted note', pl.note); note.dataset.name = row.dataset.name; into.appendChild(note); }
+    }
   };
   // 묶음 — 구역(areas)이 있으면 구역별(처음엔 다 펼침), 없으면 1·2·3순위별(처음엔 1순위만). 펼침은 묶음 이름으로 기억
   const groups = city.areas ? city.areas.map((ar, i) => ({ key: ar.id, name: ar.name, blurb: ar.blurb || '', color: `var(${DAY_COLORS[i] || '--d1'})`, open: true, list: [...city.places.filter(p => p.area === ar.id)].sort((a, b) => a.weight - b.weight) }))
@@ -753,13 +808,14 @@ function renderPlan(side, entering) {
     const panel = $('details', 'group'); panel.open = true; panel.appendChild($('summary', null, `<b>내 장소</b> <span class="muted">${state.u.length}곳</span>`));
     state.u.forEach((u, i) => {
       const row = $('div', 'row place', `<b>${esc(u.name)}</b> <span class="muted">${esc(u.min)}분</span>`); row.dataset.name = u.name.toLowerCase();
-      const del = $('button', 'btn sm', '삭제'); del.type = 'button'; del.onclick = () => setState({ u: state.u.filter((_, j) => j !== i), o: null });
+      const del = $('button', 'btn sm', '삭제'); del.type = 'button'; del.onclick = () => setState(removeUserPlace(state, i));
       row.appendChild(del); panel.appendChild(row);
     });
     e.appendChild(panel);
   }
   pk.appendChild(e); side.appendChild(pk);
   applyFilter(pk);
+  const sched = document.createDocumentFragment();   // 날짜별 노선 — 늘 담기 목록 아래. 고르면 노선이 위로 올라가던 것은 담기가 갑자기 밑으로 사라져 헷갈렸다(11-14 영철)
 
   // 노선 — 날마다 하나
   const lines = $('div', 'v2lines');
@@ -769,29 +825,26 @@ function renderPlan(side, entering) {
     const pick = d => { hidden.clear(); if (d !== null) activeDay = d; if (d !== null) days.forEach((_, i) => { if (i !== d) hidden.add(i); }); mapFitAsked = true; render(); };
     const chips = $('div', 'legpills');
     [null, ...days.keys()].forEach(d => { const b = $('button', 'btn sm' + (d === sel ? ' primary' : ''), d === null ? '전체' : `${d + 1}일차`); b.type = 'button'; b.onclick = () => pick(d); chips.appendChild(b); });
-    side.appendChild(chips);
+    sched.appendChild(chips);
   }
   days.forEach((day, i) => {
     const col = `var(${DAY_COLORS[i] || '--d1'})`;
-    const ln = $('section', 'line' + (i === activeDay && !a.auto ? ' active' : '') + (editing ? ' edit' : '')); ln.style.setProperty('--c', col);
+    const ln = $('section', 'line' + (i === activeDay && !a.auto ? ' active' : '') + ' edit'); ln.style.setProperty('--c', col);
     const hd = $('header');
     const span = day.stops.length ? `${hm(day.stops[0].arrive)}–${hm(day.end)} · 이동 ${day.moveMin}분${day.over ? ' · <b class="warn">시간 초과</b>' : ''}` : '비어 있어요';
     hd.innerHTML = `<b>${i + 1}일차</b><span>${span}</span>`;
     if (sel !== null && i !== sel) ln.style.opacity = '.45';
-    if (editing) { const dc = $('details', 'daycfgbox'); dc.appendChild($('summary', null, '설정')); dc.appendChild(renderDayCfg(i)); hd.appendChild(dc); }
-    if (editing && days.length > 1) { const x = $('button', 'x', '×'); x.type = 'button'; x.title = '이 날 빼기 — 장소는 앞날로 옮겨요'; x.onclick = () => { const o = makeManual(); while (o.length < days.length) o.push([]); const j = Math.max(0, i - 1); if (i === 0) o[1] = [...o[0], ...(o[1] || [])]; else o[j].push(...o[i]); o.splice(i, 1); activeDay = Math.min(activeDay, o.length - 1); setState({ d: Math.max(1, state.d - 1), o }); }; hd.appendChild(x); }
+    { const dc = $('details', 'daycfgbox'); dc.appendChild($('summary', null, '설정')); dc.appendChild(renderDayCfg(i)); dc.open = dayCfgOpen === i; dc.ontoggle = () => { if (dc.open) dayCfgOpen = i; else if (dayCfgOpen === i) dayCfgOpen = null; }; hd.appendChild(dc); }
+    if (days.length > 1) { const x = $('button', 'x', '×'); x.type = 'button'; x.title = '이 날 빼기 — 장소는 앞날로 옮겨요'; x.onclick = () => { const r = ops.removeDay(state, city, i, days.length); activeDay = Math.min(activeDay, r.o.length - 1); setState(r); }; hd.appendChild(x); }
     ln.appendChild(hd);
-    if (editing) {
-      ln.ondragover = ev => { ev.preventDefault(); ln.classList.add('over'); }; ln.ondragleave = () => ln.classList.remove('over');
-      ln.ondrop = ev => { ev.preventDefault(); ln.classList.remove('over'); const id = ev.dataTransfer.getData('text/place') || dragId; if (id) dropToDay(id, i); };
-    }
+    ln.ondragover = ev => { ev.preventDefault(); ln.classList.add('over'); }; ln.ondragleave = () => ln.classList.remove('over');
+    ln.ondrop = ev => { ev.preventDefault(); ln.classList.remove('over'); const id = ev.dataTransfer.getData('text/place') || dragId; if (id) dropToDay(id, i); };
     const ol = $('ol');
     let prevId = 'start';
     day.stops.forEach((st2, k) => {
       const pl = st2.place, key = `${prevId}>${pl.id}`; prevId = pl.id;
       const leg = $('li', 'leg');
-      if (!editing) { leg.appendChild($('span', 'legtxt', `${MODE[st2.travelMode] || ''} ${st2.travelMin}분`)); ol.appendChild(leg); }
-      else if (legCustom === key) {   // 분을 직접 적는 중
+      if (legCustom === key) {   // 분을 직접 적는 중
         const ni = $('input', 'text'); ni.type = 'number'; ni.min = 1; ni.max = 600; ni.value = typeof state.l[key] === 'number' ? state.l[key] : st2.travelMin; ni.style.cssText = 'width:72px;min-width:0;padding:2px 6px;font-size:13.5px';
         const ok = $('button', 'btn sm', '확인'); ok.type = 'button'; const no = $('button', 'btn sm', '취소'); no.type = 'button';
         const commit = () => { const n = parseInt(ni.value); if (!(n > 0)) { ni.focus(); return; } legCustom = null; setState({ l: { ...state.l, [key]: n } }); };
@@ -805,31 +858,28 @@ function renderPlan(side, entering) {
       ls.onchange = () => { if (ls.value === 'custom') { legCustom = key; render(); return; } const l = { ...state.l }; if (ls.value) l[key] = ls.value; else delete l[key]; setState({ l }); };
       leg.appendChild(ls); ol.appendChild(leg);
       }
-      const li = $('li', 'stn' + (st2.late ? ' late' : '')); li.draggable = editing;
-      if (editing) {
-        li.ondragstart = ev => { dragId = pl.id; ev.dataTransfer.setData('text/place', pl.id); ev.dataTransfer.effectAllowed = 'move'; li.classList.add('dragging'); };
-        li.ondragend = () => { li.classList.remove('dragging'); document.querySelectorAll('.line li.stn.before,.line li.stn.after,.line.over').forEach(x => x.classList.remove('before', 'after', 'over')); };
-        // 끌고 지나갈 때 — 위 절반이면 앞에, 아래 절반이면 뒤에 들어간다는 표시
-        const half = ev => ev.clientY < li.getBoundingClientRect().top + li.offsetHeight / 2;
-        li.ondragover = ev => { ev.preventDefault(); ev.stopPropagation(); ln.classList.remove('over'); const b = half(ev); li.classList.toggle('before', b); li.classList.toggle('after', !b); };
-        li.ondragleave = () => li.classList.remove('before', 'after');
-        li.ondrop = ev => {
-          ev.preventDefault(); ev.stopPropagation(); const b = half(ev); li.classList.remove('before', 'after'); ln.classList.remove('over');
-          const id = ev.dataTransfer.getData('text/place') || dragId; if (!id || id === pl.id) return;
-          moveTo(id, i, pl.id, b);
-        };
-      }
+      const li = $('li', 'stn' + (st2.late ? ' late' : '')); li.draggable = true;
+      li.ondragstart = ev => { dragId = pl.id; ev.dataTransfer.setData('text/place', pl.id); ev.dataTransfer.effectAllowed = 'move'; li.classList.add('dragging'); };
+      li.ondragend = () => { li.classList.remove('dragging'); document.querySelectorAll('.line li.stn.before,.line li.stn.after,.line.over').forEach(x => x.classList.remove('before', 'after', 'over')); };
+      // 끌고 지나갈 때 — 위 절반이면 앞에, 아래 절반이면 뒤에 들어간다는 표시
+      const half = ev => ev.clientY < li.getBoundingClientRect().top + li.offsetHeight / 2;
+      li.ondragover = ev => { ev.preventDefault(); ev.stopPropagation(); ln.classList.remove('over'); const b = half(ev); li.classList.toggle('before', b); li.classList.toggle('after', !b); };
+      li.ondragleave = () => li.classList.remove('before', 'after');
+      li.ondrop = ev => {
+        ev.preventDefault(); ev.stopPropagation(); const b = half(ev); li.classList.remove('before', 'after'); ln.classList.remove('over');
+        const id = ev.dataTransfer.getData('text/place') || dragId; if (!id || id === pl.id) return;
+        moveTo(id, i, pl.id, b);
+      };
       const who = curProject?.edits?.[pl.id]?.by;
       li.innerHTML = `<time>${hm(st2.arrive)}${st2.wait ? `<small title="${hm(st2.arrive - st2.wait)}에 닿아 기다려요">대기 ${st2.wait >= 60 ? `${Math.floor(st2.wait / 60)}시간${st2.wait % 60 ? ' ' + st2.wait % 60 + '분' : ''}` : st2.wait + '분'}</small>` : ''}${st2.late ? `<small class="warn" title="그 시각보다 ${st2.late}분 늦게 닿아요">${st2.late}분 늦음</small>` : ''}</time><i class="dot"></i>`;
-      if (editing) { const g = $('span', 'grip', '⋮⋮'); g.title = '잡아 끌어 순서나 날을 바꿔요'; li.appendChild(g); }
+      { const g = $('span', 'grip', '⋮⋮'); g.title = '잡아 끌어 순서나 날을 바꿔요'; li.appendChild(g); }
       const body = $('div', 'body');
       body.appendChild($('div', 'nm', `${esc(pl.name)}${pl.must ? ' <span class="star" title="꼭 가기">★</span>' : ''}${who ? ` <span class="who">${esc(who)}</span>` : ''}`));
       const meta = $('div', 'meta');
-      if (!editing) { const o = pl.opts[pl.opt]; meta.appendChild($('span', 'txt', `${esc(o?.label && o.label !== '머물기' ? o.label + ' · ' : '')}${o?.min ?? ''}분`)); body.appendChild(meta); li.appendChild(body); ol.appendChild(li); return; }
       if (!pl.user) { const sel = $('select', 'quiet'); pl.opts.forEach((o, j) => { const op = $('option', null, `${o.label} · ${o.min}분`); op.value = j; op.selected = pl.opt === j; sel.appendChild(op); }); sel.onchange = () => setState({ p: { ...state.p, [pl.id]: Number(sel.value) } }); meta.appendChild(sel); }
       else meta.appendChild($('span', null, `${esc(pl.opts[0].min)}분`));
       const star = $('button', 'ic', pl.must ? '★' : '☆'); star.type = 'button'; star.title = pl.must ? '꼭 가기 해제' : '꼭 가기 — 시간이 모자라도 안 빠져요'; if (!pl.user) star.onclick = () => setState({ m: pl.must ? state.m.filter(x => x !== pl.id) : [...state.m, pl.id] });
-      const rm = $('button', 'ic', '×'); rm.type = 'button'; rm.title = '빼기'; rm.onclick = () => pl.user ? setState({ u: state.u.filter((_, j) => `u${j}` !== pl.id), o: null }) : togglePlace(pl.id);
+      const rm = $('button', 'ic rm', '빼기'); rm.type = 'button'; rm.title = '이 날 일정에서 빼기'; rm.onclick = () => { pl.user ? setState(removeUserPlace(state, Number(pl.id.slice(1)))) : togglePlace(pl.id); toast(`${pl.name} — 뺐어요`, { undo: true }); };
       // 이 시각부터 — 노을·야경처럼 시간대가 있는 곳. 정하면 자동 순서도 그 시각에 맞춰 끼운다
       const atv = state.at?.[pl.id];
       if (atEdit === pl.id) {
@@ -859,19 +909,20 @@ function renderPlan(side, entering) {
       meta.append(star, rm, mv); body.appendChild(meta); li.appendChild(body); ol.appendChild(li);
     });
     ln.appendChild(ol);
-    if (editing) {
-      const ad = $('button', 'addhere', i === activeDay && !a.auto ? '+ 여기에 추가 중 — 검색하거나 아래에서 고르세요' : '+ 이 날에 추가'); ad.type = 'button';
-      ad.onclick = () => { activeDay = i; setState({ o: makeManual() }); setTimeout(() => document.querySelector('.v2add .search input')?.focus(), 50); };
-      ln.appendChild(ad);
-    }
+    const ad = $('button', 'addhere', i === activeDay && !a.auto ? '+ 여기에 추가 중 — 검색하거나 아래에서 고르세요' : '+ 이 날에 추가'); ad.type = 'button';
+    ad.onclick = () => { activeDay = i; setState({ o: makeManual() }); setTimeout(() => document.querySelector('.v2add .search input')?.focus(), 50); };
+    ln.appendChild(ad);
     lines.appendChild(ln);
   });
   if (state.d < 10) { const ad = $('button', 'addday', '+ 하루 추가'); ad.type = 'button'; ad.onclick = () => setState({ d: state.d + 1, o: state.o ? [...state.o.map(d => [...d]), []] : null }); lines.appendChild(ad); }
-  if (a.auto && places.length && editing) lines.appendChild($('p', 'muted', '지금은 자동으로 나눴어요. ⋮⋮를 잡아 끌면 같은 날 안에서 순서를 바꾸거나 다른 날로 옮길 수 있고, 🕓로 「이 시각부터」(노을·야경)를 정하면 그 시각에 맞춰 끼워요.'));
+  if (a.auto && places.length) lines.appendChild($('p', 'muted', '지금은 자동으로 나눴어요. ⋮⋮를 잡아 끌면 같은 날 안에서 순서를 바꾸거나 다른 날로 옮길 수 있고, 🕓로 「이 시각부터」(노을·야경)를 정하면 그 시각에 맞춰 끼워요.'));
   // 비거나 두 시간이 안 되는 날이 있으면 — 장소가 일수에 비해 적다는 뜻
   if (places.length && days.length > 1 && days.some(d => !d.stops.length || d.end - d.stops[0].arrive < 120)) lines.appendChild($('p', 'muted', '비거나 짧은 날이 있어요. 장소를 더 담거나 「균등」으로 나누거나, 날 머리의 ×로 하루를 빼면 알차져요.'));
   if (result.dropped?.length) lines.appendChild($('p', 'warnline', `시간이 모자라 뺀 곳: ${result.dropped.map(x => esc(x.place.name)).join(', ')} — ☆를 ★로 바꾸면 꼭 넣어요.`));
-  side.appendChild(lines);
+  sched.appendChild(lines);
+  side.appendChild(sched);
+  mountPlanBar(places.length ? `${days.length}일 · ${places.length}곳` : null);
+  mountLegend(places.length && days.length > 1 ? days.map((d, i) => ({ i, n: d.stops.length, off: hidden.has(i) })) : null);
 
   // 추천 — 접어 둔다 (비었을 땐 펼침)
 
@@ -884,8 +935,7 @@ function renderPlan(side, entering) {
     if (!day.stops.length || hidden.has(i)) return;
     const col = getComputedStyle(document.body).getPropertyValue(DAY_COLORS[i]).trim() || '#1F4FA8';
     const s0 = perDay()[i]?.start || start;
-    map.line('route', [[s0.lat, s0.lng], ...day.stops.map(x => [x.place.lat, x.place.lng])], { color: col, weight: 4, opacity: 0.85 });
-    day.stops.forEach((x, k) => { map.html('route', x.place, `<div class="st" style="--c:${col}"><i>${k + 1}</i><span>${esc(x.place.name)}</span></div>`, { title: `${hm(x.arrive)} ${x.place.name}` }); bounds.push([x.place.lat, x.place.lng]); });
+    drawDayRoute(map, day, s0, col, bounds);
   });
   // 처음 열 때 — 고른 곳이 없으면 도심 20km 안의 장소에 맞춘다. 세부처럼 당일 여행지가 100km 밖에 있는 도시는 전부 넣으면 섬 전체가 잡혀 도심이 점이 된다
   if (entering || mapFitAsked) {
@@ -917,21 +967,13 @@ function renderPin() {
   return card;
 }
 
-// 구역 테두리 — 그 구역 장소들의 볼록 껍질을 점선으로, 가운데 이름표. 장소가 둘 이하면 이름표만
-function hull(pts) {
-  const P = [...pts].sort((a, b) => a[1] - b[1] || a[0] - b[0]);   // [lat,lng] → lng 기준 정렬
-  if (P.length < 3) return P;
-  const cross = (o, a, b) => (a[1] - o[1]) * (b[0] - o[0]) - (a[0] - o[0]) * (b[1] - o[1]);
-  const lower = []; for (const p of P) { while (lower.length >= 2 && cross(lower.at(-2), lower.at(-1), p) <= 0) lower.pop(); lower.push(p); }
-  const upper = []; for (const p of [...P].reverse()) { while (upper.length >= 2 && cross(upper.at(-2), upper.at(-1), p) <= 0) upper.pop(); upper.push(p); }
-  return [...lower.slice(0, -1), ...upper.slice(0, -1)];
-}
+// 구역 테두리 — 그 구역 장소들의 볼록 껍질(plan-ops.hull)을 점선으로, 가운데 이름표. 장소가 둘 이하면 이름표만
 function drawAreas(opacity = 0.55) {
   const css = getComputedStyle(document.body);
   city.areas.forEach((ar, i) => {
     const pts = city.places.filter(p => p.area === ar.id).map(p => [p.lat, p.lng]); if (!pts.length) return;
     const col = css.getPropertyValue(DAY_COLORS[i] || '--d1').trim() || '#1F4FA8';
-    const h = hull(pts);
+    const h = ops.hull(pts);
     if (h.length >= 3) {   // 살짝 부풀린 테두리 — 점이 선 위에 딱 붙지 않게
       const c = [h.reduce((s, p) => s + p[0], 0) / h.length, h.reduce((s, p) => s + p[1], 0) / h.length];
       const ring = h.map(p => [c[0] + (p[0] - c[0]) * 1.25, c[1] + (p[1] - c[1]) * 1.25]);
@@ -947,7 +989,7 @@ function renderSearch() {
   const row = $('div', 'row');
   const inp = $('input', 'text'); inp.type = 'search'; inp.placeholder = '장소 검색 (예: 마젤란, Ayala)'; inp.value = query;
   inp.oninput = () => { query = inp.value; applyFilter(document.getElementById('side')); };
-  const go = $('button', 'btn', '지도에서 찾기'); go.type = 'button';
+  const go = $('button', 'btn', '장소 검색'); go.type = 'button';
   const run = async () => {
     const q = inp.value.trim(); if (!q) return;
     query = q; searching = true; searchErr = ''; results = null; render();
@@ -957,13 +999,26 @@ function renderSearch() {
   go.onclick = run; inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); run(); } };
   row.append(inp, go); p.appendChild(row);
   // 검색 범위 — 자리표시에 길게 넣었더니 칸 폭에서 잘렸다(11-08). 칸 아래 한 줄로
-  if (!results && !searching && !searchErr) p.appendChild($('p', 'muted hint', '글자를 치면 아래 담기 목록을 거르고, Enter는 지도(OpenStreetMap·위키데이터)에서 찾아요. 가게·카페는 잘 안 나올 수 있어요.'));
+  if (!results && !searching && !searchErr) p.appendChild($('p', 'muted hint', '글자를 치면 아래 담기 목록을 거르고, Enter나 「장소 검색」은 담기 목록과 지도(OpenStreetMap·위키데이터)에서 찾아요. 가게·카페는 잘 안 나올 수 있어요.'));
   if (searching) p.appendChild($('p', 'muted', '찾는 중…'));
   if (searchErr) p.appendChild($('p', null, `<b style="color:var(--warn)">${esc(searchErr)}</b>`));
   if (results) {
-    if (!results.length) p.appendChild($('p', 'muted', `「${esc(query)}」 — 이 도시 안에서 못 찾았어요. 철자를 바꾸거나 지도의 빈 곳을 직접 눌러 보세요.`));
+    const local = matchLocal(city.places, query), remote = notNear(results, local);
+    if (!local.length && !remote.length) p.appendChild($('p', 'muted', `「${esc(query)}」 — 이 도시 안에서 못 찾았어요. 철자를 바꾸거나 지도의 빈 곳을 직접 눌러 보세요.`));
     const a = assignment();
-    for (const c of results) {
+    // 도시 목록에 있는 곳 — 바깥 지도 검색이 못 찾아도 여기 뜬다. 담기 = 목록에서 체크한 것과 같다
+    for (const pl of local) {
+      const card = $('div', 'result local');
+      const chosen = pl.id in state.p;
+      card.appendChild($('div', null, `<b>${esc(pl.name)}</b> <span class="muted">담기 목록에 있는 곳${chosen ? ' · 이미 담았어요' : ''}</span>`));
+      const r = $('div', 'row');
+      let dayVal = String(chosen ? Math.max(0, dayOf(pl.id)) : Math.min(activeDay, a.days.length - 1));
+      const daySel = dayPicker(a.days.length, dayVal, v => { dayVal = v; });
+      const add = $('button', 'btn sm primary', chosen ? '이 날로 옮기기' : '담기'); add.type = 'button';
+      add.onclick = () => { results = null; query = ''; const from = dayOf(pl.id), to = Number(dayVal), r2 = ops.dropToDay(state, city, pl.id, to); if (!r2) return; activeDay = to; setState(r2); if (from < 0) toast(`${pl.name} → ${to + 1}일차`, { undo: true }); else movedToast(pl.id, from, to); };
+      r.append(daySel, add); card.appendChild(r); p.appendChild(card);
+    }
+    for (const c of remote) {
       const card = $('div', 'result');
       card.appendChild($('div', null, `<b>${esc(c.name)}</b> <span class="muted">${esc(c.detail)}</span>`));
       const r = $('div', 'row');
@@ -987,16 +1042,23 @@ const hidden = new Set();   // 숨긴 날 인덱스 (화면 상태, 해시에 �
 
 // 제목 클릭 = 홈(플랜 탭). 고른 장소·열어 둔 여행은 그대로 둔다
 document.getElementById('home')?.addEventListener('click', e => { e.preventDefault(); setState({ tab: 'home', pr: null }); });
-window.addEventListener('hashchange', () => { state = decode(location.hash); render(); });
+window.addEventListener('hashchange', () => { state = decode(location.hash); undoStack.length = 0; render(); });
 // 창 크기가 바뀌면 — 캔버스만 늘지 않고 지금 노선에 다시 맞춘다 (플랜 화면만)
 let resizeT = null;
 window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { map.resize(); if (state.tab === 'plan' && lastFit?.length) map.fitBounds(lastFit, 40); }, 250); });
-window.addEventListener('popstate', () => { const h = decode(location.hash); if (encode(h) !== encode(state)) { state = h; render(); } });   // 뒤로·앞으로
+window.addEventListener('popstate', () => { const h = decode(location.hash); if (encode(h) !== encode(state)) { state = h; undoStack.length = 0; render(); } });   // 뒤로·앞으로
 // 스타일·폰트까지 다 잡힌 뒤 지도 뷰를 한 번 더 맞춘다 — 지도가 있는 화면에서만. 다른 화면까지 통째로 다시 그리면 그 순간 누른 단추(예: 내 여행의 「시작」)가 갈아끼워진 옛 DOM이라 클릭이 허공으로 갔다
 window.addEventListener('load', () => { if (state.tab === 'plan' || (state.tab === 'mine' && state.pr)) { lastStep = 0; render(); } else map.resize(); });
 render();
 
 // 어디서든 처리 못 한 오류 — 조용히 멈추지 않고 아래에 알린다
+function localOnlyNotice() {   // 계정 서버를 못 불러와 브라우저 저장으로 넘어갔음을 알린다 — 모르고 쓰면 다른 기기에서 여행이 안 보인다
+  if (document.getElementById('local-only')) return;
+  const bar = $('div', 'oops'); bar.id = 'local-only'; bar.setAttribute('role', 'status'); bar.style.top = '16px'; bar.style.bottom = 'auto';
+  bar.innerHTML = '<span><b>로그인 저장이 잠시 안 돼요</b> — 지금 만드는 여행은 이 브라우저에만 남고, 다른 기기에선 안 보여요</span><button class="btn sm" type="button">다시 연결</button><button class="btn sm" type="button" aria-label="닫기">×</button>';
+  const [re, x] = bar.querySelectorAll('button'); re.onclick = () => location.reload(); x.onclick = () => bar.remove();
+  document.body.appendChild(bar);
+}
 function oops(e) {
   const m = e?.reason?.message || e?.message || String(e?.reason || e || ''); if (!m || /ResizeObserver/.test(m)) return;
   let bar = document.getElementById('oops');

@@ -60,8 +60,18 @@ function buildMap(containerId) {
   const addMarker = (group, latlng, element, { onClick, anchor = 'center' } = {}) => {
     if (onClick) { element.style.cursor = 'pointer'; element.addEventListener('click', ev => { ev.stopPropagation(); onClick(); }); }
     const m = new maplibregl.Marker({ element, anchor }).setLngLat([latlng.lng ?? latlng[1], latlng.lat ?? latlng[0]]).addTo(map);
-    groups[group].push(m); return m;
+    groups[group].push(m); declutterSoon(); return m;
   };
+  // 이름표 겹침 — 노선 역 이름 > 구역 이름 > 안 고른 곳 이름 순으로 자리를 주고, 앞 것과 겹치는 이름표는 숨긴다(번호·점은 남는다). 확대·이동이 끝날 때마다 다시
+  let dq = 0; const declutterSoon = () => { cancelAnimationFrame(dq); dq = requestAnimationFrame(declutter); };
+  function declutter() {
+    const box = map.getContainer(), taken = [...box.querySelectorAll('.st i')].map(el => el.getBoundingClientRect());   // 역 번호 동그라미는 늘 보이니 먼저 자리를 차지한다
+    for (const sel of ['.st span', '.zone', '.mk span']) for (const el of box.querySelectorAll(sel)) {
+      el.style.visibility = ''; const r = el.getBoundingClientRect(); if (!r.width) continue;
+      if (taken.some(t => r.left < t.right && r.right > t.left && r.top < t.bottom && r.bottom > t.top)) el.style.visibility = 'hidden'; else taken.push(r);
+    }
+  }
+  map.on('moveend', declutterSoon); map.on('zoomend', declutterSoon);
   const toLngLat = p => [p.lng ?? p[1], p.lat ?? p[0]];
 
   return {
