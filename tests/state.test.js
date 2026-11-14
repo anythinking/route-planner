@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULTS, encode, decode, resolvePlaces, planHash } from '../src/state.js';
+import { DEFAULTS, encode, decode, resolvePlaces, freshPlan, removeUserPlace, planHash } from '../src/state.js';
 
 const CITY = { city: 'london', name: '런던', center: [51.507, -0.128], places: [
   { id: 'stpaul', name: '세인트폴', lat: 51.5138, lng: -0.0984, weight: 1,
@@ -147,6 +147,33 @@ test('at: 해시 at=id:분 이 왕복하고, 범위 밖·모르는 형식은 버
   const st = dec2('#c=london&d=1&p=tower:0,stpaul:0&at=tower:1050,stpaul:9999,bad');
   assert.deepEqual(st.at, { tower: 1050 });
   assert.match(enc2(st), /at=tower%3A1050|at=tower:1050/);
+});
+
+test('freshPlan — 계정 기본 설정의 하루 시간·이동수단으로 연다', () => {
+  const st = freshPlan('paris', { prefs: { t: 480, e: 1200, v: 'taxi' } });
+  assert.equal(st.c, 'paris'); assert.equal(st.t, 480); assert.equal(st.e, 1200); assert.equal(st.v, 'taxi'); assert.equal(st.tab, 'plan');
+});
+test('freshPlan — 도시가 정한 이동수단이 내 기본값을 이긴다 (세부 = 택시)', () => {
+  assert.equal(freshPlan('cebu', { prefs: { v: 'transit' }, cityPref: 'taxi' }).v, 'taxi');
+  assert.equal(freshPlan('london', {}).v, 'transit');
+  assert.equal(freshPlan('london', { prefs: null }).t, DEFAULTS.t);
+});
+test('freshPlan — 앞 도시의 날별 설정·고정 시각·날짜·직접 배정을 비운다', () => {
+  const prev = { ...DEFAULTS, ds: { 0: { t: 600, s: { lat: 51.5, lng: -0.1 } } }, at: { stpaul: 1080 }, dt: '2026-05-01', o: [['stpaul']], lg: 2, p: { stpaul: 0 } };
+  const st = { ...prev, ...freshPlan('paris') };
+  assert.equal(st.ds, null); assert.deepEqual(st.at, {}); assert.equal(st.dt, null); assert.equal(st.o, null); assert.equal(st.lg, 0); assert.deepEqual(st.p, {});
+});
+test('removeUserPlace — 고정 시각·구간 설정이 옆 장소로 옮겨붙지 않는다', () => {
+  const u = [{ name: '숙소 앞 카페', lat: 1, lng: 1, min: 30 }, { name: '전망대', lat: 2, lng: 2, min: 40 }, { name: '시장', lat: 3, lng: 3, min: 50 }];
+  const st = { ...DEFAULTS, u, at: { u0: 1080, u2: 600, stpaul: 700 }, l: { 'u0>stpaul': 'taxi', 'stpaul>u1': 'walk', 'u1>u2': 12 }, o: [['u0', 'stpaul'], ['u1', 'u2']] };
+  const r = removeUserPlace(st, 0);
+  assert.deepEqual(r.u.map(x => x.name), ['전망대', '시장']);
+  assert.deepEqual(r.at, { u1: 600, stpaul: 700 });           // 옛 u2(시장)의 시각이 u1로 따라오고, 지운 u0의 18:00은 사라진다
+  assert.deepEqual(r.l, { 'stpaul>u0': 'walk', 'u0>u1': 12 });
+  assert.deepEqual(r.o, [['stpaul'], ['u0', 'u1']]);            // 직접 배정은 그대로 남는다
+});
+test('removeUserPlace — 자동 배정(o 없음)이면 o는 null 그대로', () => {
+  assert.equal(removeUserPlace({ ...DEFAULTS, u: [{ name: 'a', lat: 1, lng: 1, min: 10 }] }, 0).o, null);
 });
 
 // 옛 링크 골든 — 저장된 여행의 해시가 바뀌면 고친 기록(edits)의 비교가 어긋나고 옛 링크가 다르게 열린다

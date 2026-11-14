@@ -123,3 +123,18 @@ export function resolvePlaces(st, city) {
   }));
   return out;
 }
+
+// 새 플랜 — 도시만 정해진 빈 상태. 계정의 기본 설정(하루 시간·이동수단)으로 시작하고, 도시가 정한 이동수단(세부 = 택시)이 있으면 그쪽이 이긴다
+export function freshPlan(cityId, { prefs = {}, cityPref } = {}) {
+  const p = prefs || {};
+  return { c: cityId, d: DEFAULTS.d, t: p.t ?? DEFAULTS.t, e: p.e ?? DEFAULTS.e, v: cityPref || p.v || DEFAULTS.v, s: null, p: {}, m: [], u: [], l: {}, o: null, ds: null, at: {}, dt: null, lg: 0, a: DEFAULTS.a, pr: null, tab: 'plan' };
+}
+
+// 내 장소 i번을 뺀다 — id가 순번(u0, u1…)이라 뒤 번호를 하나씩 당기고, 고정 시각(at)·구간 설정(l)·직접 배정(o)도 같이 옮긴다
+export function removeUserPlace(st, i) {
+  const map = id => { const m = /^u(\d+)$/.exec(id); if (!m) return id; const j = Number(m[1]); return j === i ? null : j > i ? `u${j - 1}` : id; };
+  const at = {}; for (const [k, v] of Object.entries(st.at || {})) { const n = map(k); if (n) at[n] = v; }
+  const l = {}; for (const [k, v] of Object.entries(st.l || {})) { const [a, b] = k.split('>').map(map); if (a && b) l[`${a}>${b}`] = v; }
+  const o = st.o ? st.o.map(d => d.map(map).filter(Boolean)) : null;
+  return { u: st.u.filter((_, j) => j !== i), at, l, o };
+}
