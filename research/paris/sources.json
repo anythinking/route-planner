@@ -171,7 +171,8 @@
      "claim": "리볼리가 쪽 입면은 앙리 소바주의 아르데코이고",
      "status": "wrong",
      "url": "https://fr.wikipedia.org/wiki/La_Samaritaine",
-     "fix": "소바주의 아르데코 증축 입면은 센 강(quai du Louvre) 쪽이다. 리볼리가 쪽은 SANAA의 물결 유리 건물로 대체됐다(소바주는 1930년 리볼리가 magasin 3 재건을 지휘했으나 대표 아르데코 입면은 센 강변)."
+     "fix": "소바주의 아르데코 증축 입면은 센 강(quai du Louvre) 쪽이다. 리볼리가 쪽은 SANAA의 물결 유리 건물로 대체됐다(소바주는 1930년 리볼리가 magasin 3 재건을 지휘했으나 대표 아르데코 입면은 센 강변).",
+     "applied": "note"
     },
     {
      "claim": "2021년 재개관 때 SANAA(세지마+니시자와)가 물결치는 유리벽을 새로 붙였다",
@@ -195,7 +196,8 @@
      "claim": "옥상 테라스(무료)에서 센 강·퐁뇌프·에펠탑",
      "status": "wrong",
      "url": "https://www.visitparisregion.com/en/le-tout-paris",
-     "fix": "옛 무료 옥상 전망대는 2005년 폐점과 함께 닫혔다. 지금 옥상은 슈발 블랑 호텔의 루프탑 브라세리·바 'Le Tout-Paris'(매일 7시–1시, 에펠탑·노트르담 조망)이며 무료 공개 테라스라는 근거는 없다."
+     "fix": "옛 무료 옥상 전망대는 2005년 폐점과 함께 닫혔다. 지금 옥상은 슈발 블랑 호텔의 루프탑 브라세리·바 'Le Tout-Paris'(매일 7시–1시, 에펠탑·노트르담 조망)이며 무료 공개 테라스라는 근거는 없다.",
+     "applied": "note"
     },
     {
      "claim": "내부 아르누보 계단은 꼭대기 층에서 아래로",
@@ -703,7 +705,8 @@
      "claim": "모네가 이 방을 직접 설계했다",
      "status": "wrong",
      "url": "https://en.wikipedia.org/wiki/Mus%C3%A9e_de_l%27Orangerie",
-     "fix": "건축가 카미유 르페브르가 모네의 요구·지시에 맞춰 설계/시공(모네 협업·감독). 모네 단독 설계는 아님"
+     "fix": "건축가 카미유 르페브르가 모네의 요구·지시에 맞춰 설계/시공(모네 협업·감독). 모네 단독 설계는 아님",
+     "applied": "note"
     },
     {
      "claim": "자연광이 위에서 떨어지게 (천창)",
@@ -739,7 +742,8 @@
      "claim": "9시 아니면 사람이 그림을 가린다",
      "status": "wrong",
      "url": "https://www.artvisitguide.com/musee-orangerie-tickets-guide/",
-     "fix": "11~14시가 가장 붐비고, 15시 이후도 비교적 한산. 개관 직후만 유일한 시간대는 아님"
+     "fix": "11~14시가 가장 붐비고, 15시 이후도 비교적 한산. 개관 직후만 유일한 시간대는 아님",
+     "applied": "note"
     },
     {
      "claim": "미술관은 플래시 금지",
@@ -757,7 +761,8 @@
      "claim": "체류 opts: 수련만 50분 / 지하 컬렉션까지 90분",
      "status": "wrong",
      "url": "https://www.artvisitguide.com/musee-orangerie-tickets-guide/",
-     "fix": "artvisitguide: 미술관 전체 1~1.5시간, 수련 방만 20~30분(+지하 30~45분). 수련만 50분은 길게 잡힘, 90분은 상한"
+     "fix": "artvisitguide: 미술관 전체 1~1.5시간, 수련 방만 20~30분(+지하 30~45분). 수련만 50분은 길게 잡힘, 90분은 상한",
+     "applied": "note"
     }
    ]
   },
@@ -786,7 +791,8 @@
      "claim": "Procope는 프랑스 최초의 카페",
      "status": "wrong",
      "url": "https://en.wikipedia.org/wiki/Le_Procope",
-     "fix": "1686 개점은 맞지만 '최초'는 논쟁적: 위키는 '가장 오래된 카페' 주장은 근거 없다고 하고(원 카페는 1872 폐업, 현 식당 1957 개점), 그 전에 파스칼의 노점(1670년대)이 있었음. '파리 최초의 상설 카페 중 하나/문학 카페' 정도가 안전"
+     "fix": "1686 개점은 맞지만 '최초'는 논쟁적: 위키는 '가장 오래된 카페' 주장은 근거 없다고 하고(원 카페는 1872 폐업, 현 식당 1957 개점), 그 전에 파스칼의 노점(1670년대)이 있었음. '파리 최초의 상설 카페 중 하나/문학 카페' 정도가 안전",
+     "applied": "note"
     },
     {
      "claim": "볼테르·루소·디드로의 단골",
@@ -804,7 +810,8 @@
      "claim": "성당은 11세기",
      "status": "wrong",
      "url": "https://www.pariszigzag.fr/histoire-insolite-paris/eglise-ancienne-paris-saint-germain",
-     "fix": "종탑·네이브는 10세기 말(990년경 모라르 수도원장 재건), 성가대는 12세기 중반(1163 봉헌). 수도원 창건은 558년. 11세기 아님"
+     "fix": "종탑·네이브는 10세기 말(990년경 모라르 수도원장 재건), 성가대는 12세기 중반(1163 봉헌). 수도원 창건은 558년. 11세기 아님",
+     "applied": "note"
     },
     {
      "claim": "Pouchard의 조개 모양 립밤",
@@ -999,7 +1006,8 @@
      "claim": "1811년에 얹은 ... 유리·철 돔이 그대로 있다",
      "status": "wrong",
      "url": "https://fr.wikipedia.org/wiki/Bourse_de_commerce_de_Paris",
-     "fix": "1806~1811 돔은 주철+구리판이었고 구리가 1838년 유리로 교체됐으며, 현재의 철·유리 돔은 1889년 블롱델(Blondel) 재건축의 것(1889.9.24 낙성). 피노 컬렉션 에세이는 '1812년부터 금속 후 유리 돔'으로 서술(자료별 1811/1812/1813 편차). '1811 돔이 그대로'는 부정확."
+     "fix": "1806~1811 돔은 주철+구리판이었고 구리가 1838년 유리로 교체됐으며, 현재의 철·유리 돔은 1889년 블롱델(Blondel) 재건축의 것(1889.9.24 낙성). 피노 컬렉션 에세이는 '1812년부터 금속 후 유리 돔'으로 서술(자료별 1811/1812/1813 편차). '1811 돔이 그대로'는 부정확.",
+     "applied": "note"
     },
     {
      "claim": "지름 40m",
@@ -1069,7 +1077,8 @@
      "claim": "대화재도 오스만 개조도 비껴간 동네",
      "status": "wrong",
      "url": "https://fr.wikipedia.org/wiki/Le_Marais_(quartier_parisien)",
-     "fix": "오스만 공사는 마레에 '주변부만 스쳤다'(튀르비고·레오뮈르 등 가장자리)가 맞고 완전히 비껴간 건 아님. '대화재'(파리에 17세기 대화재는 없음, 런던 1666과 혼동 추정)는 근거 자료 없음 — 삭제. 보존은 1960년대 말로(Malraux) 보존 프로그램으로 1964년 파리 첫 보존지구(secteur sauvegardé)가 된 영향."
+     "fix": "오스만 공사는 마레에 '주변부만 스쳤다'(튀르비고·레오뮈르 등 가장자리)가 맞고 완전히 비껴간 건 아님. '대화재'(파리에 17세기 대화재는 없음, 런던 1666과 혼동 추정)는 근거 자료 없음 — 삭제. 보존은 1960년대 말로(Malraux) 보존 프로그램으로 1964년 파리 첫 보존지구(secteur sauvegardé)가 된 영향.",
+     "applied": "note"
     },
     {
      "claim": "보주 광장(1612)",
@@ -1099,7 +1108,8 @@
      "claim": "런던 코벤트 가든도 여기서 베꼈다",
      "status": "wrong",
      "url": "https://en.wikipedia.org/wiki/Covent_Garden",
-     "fix": "이니고 존스의 코벤트 가든 피아자는 리보르노 광장·베네치아 산마르코·피렌체 산타 안눈치아타·보주 광장 등 여러 유럽 광장을 참고한 설계로, 보주 광장은 영감원 중 하나. '베꼈다'는 과장."
+     "fix": "이니고 존스의 코벤트 가든 피아자는 리보르노 광장·베네치아 산마르코·피렌체 산타 안눈치아타·보주 광장 등 여러 유럽 광장을 참고한 설계로, 보주 광장은 영감원 중 하나. '베꼈다'는 과장.",
+     "applied": "note"
     },
     {
      "claim": "피카소 미술관(살레 저택)도 이 동네",
@@ -1155,7 +1165,8 @@
      "claim": "그가 1923년에 쓴 「새로운 건축의 5원칙」",
      "status": "wrong",
      "url": "https://www.fondationlecorbusier.fr/en/visit/maison-la-roche/",
-     "fix": "재단 공식: 5원칙은 1927년 이론화(위키 en: 1927 바이센호프 강연, 1929 Oeuvre complète 수록). 1923은 '건축을 향하여'(Vers une architecture) 출간 연도이며 5원칙이 아님. 또 집(1923~25)이 원칙(1927)보다 앞서 지어졌으므로 '5원칙을 확인하는 집'보다 '5원칙이 처음 적용된 집(공식 표현)'이 정확."
+     "fix": "재단 공식: 5원칙은 1927년 이론화(위키 en: 1927 바이센호프 강연, 1929 Oeuvre complète 수록). 1923은 '건축을 향하여'(Vers une architecture) 출간 연도이며 5원칙이 아님. 또 집(1923~25)이 원칙(1927)보다 앞서 지어졌으므로 '5원칙을 확인하는 집'보다 '5원칙이 처음 적용된 집(공식 표현)'이 정확.",
+     "applied": "note"
     },
     {
      "claim": "실제로 걸어 다니며 확인할 수 있는 집 — 필로티·자유 평면·수평창·옥상정원",
@@ -1191,7 +1202,8 @@
      "claim": "체류 opts: 보기 70분 / 천천히 100분",
      "status": "wrong",
      "url": "https://www.fondationlecorbusier.fr/en/visit/maison-la-roche/",
-     "fix": "공식: 일반 방문 30분(20명 한정), 가이드 투어 1시간. 70~100분은 과대(이동·대기 포함이면 별개)."
+     "fix": "공식: 일반 방문 30분(20명 한정), 가이드 투어 1시간. 70~100분은 과대(이동·대기 포함이면 별개).",
+     "applied": "note"
     }
    ]
   },
@@ -1224,7 +1236,8 @@
      "claim": "잔디 끝 '평화의 벽' 앞에서 탑 전체",
      "status": "wrong",
      "url": "https://www.sortiraparis.com/en/news/in-paris/articles/231064-paris-the-wall-for-peace-moves-to-the-15th-arrondissement",
-     "fix": "평화의 벽(Mur pour la Paix)은 2020년 6월 철거(그랑팔레 에페메르 설치), 이후 아브뉘 드 브르퇴유 이전 계획이 있었으나 재설치 확인 못함(2023 허가 취소 보도는 여행 블로그 2차 출처). 현재 마르스 광장에 없음 — 에콜 밀리테르 쪽(조프르 광장) 끝에서 탑을 보는 위치로 표현 수정."
+     "fix": "평화의 벽(Mur pour la Paix)은 2020년 6월 철거(그랑팔레 에페메르 설치), 이후 아브뉘 드 브르퇴유 이전 계획이 있었으나 재설치 확인 못함(2023 허가 취소 보도는 여행 블로그 2차 출처). 현재 마르스 광장에 없음 — 에콜 밀리테르 쪽(조프르 광장) 끝에서 탑을 보는 위치로 표현 수정.",
+     "applied": "note"
     },
     {
      "claim": "에펠탑 야간 조명은 해진 뒤 매시 정각 5분 반짝임 (general_photo, 이 장소 적용)",
@@ -1346,7 +1359,8 @@
      "claim": "골목은 '뤼 드 라베르부아'의",
      "status": "wrong",
      "url": "https://www.pariszigzag.fr/insolite/lieux-insolites/maison-rose-montmartre-histoire/",
-     "fix": "거리 자체는 맞다(rue de l'Abreuvoir, 몽마르트). 표기만 틀림: '라베르부아'가 아니라 '뤼 드 라브뢰부아르'(Abreuvoir = 가축 물먹이터)."
+     "fix": "거리 자체는 맞다(rue de l'Abreuvoir, 몽마르트). 표기만 틀림: '라베르부아'가 아니라 '뤼 드 라브뢰부아르'(Abreuvoir = 가축 물먹이터).",
+     "applied": "note"
     },
     {
      "claim": "분홍 카페(La Maison Rose)",
@@ -1415,7 +1429,8 @@
      "claim": "정면 기둥은 수플로 거리에서 뤽상부르 쪽으로 내려오며",
      "status": "wrong",
      "url": "https://fr.wikipedia.org/wiki/Panth%C3%A9on_de_Paris",
-     "fix": "수플로 거리는 판테온 서쪽 정면에서 뤽상부르 공원 쪽으로 내려가는 약 300m 직선 시선축. 뤽상부르 쪽에서 거리를 올라가며(동쪽, 판테온을 바라보며) 찍어야 정면 기둥이 잡힌다. 내려오면 판테온을 등지게 된다."
+     "fix": "수플로 거리는 판테온 서쪽 정면에서 뤽상부르 공원 쪽으로 내려가는 약 300m 직선 시선축. 뤽상부르 쪽에서 거리를 올라가며(동쪽, 판테온을 바라보며) 찍어야 정면 기둥이 잡힌다. 내려오면 판테온을 등지게 된다.",
+     "applied": "note"
     },
     {
      "claim": "안의 푸코 진자",
@@ -1427,7 +1442,8 @@
      "claim": "푸코 진자는 긴 노출로 흔들림을",
      "status": "wrong",
      "url": "https://www.paris-pantheon.fr/en/visit/practical-information",
-     "fix": "공식 안내: 개인 촬영만 허용(비상업), 삼각대 금지. 플래시도 불가(paristickets). 삼각대 없이 손으로 버티는 긴 노출/고감도로 바꿀 것. 진자는 1995년부터 걸린 복제품(원본 추는 Arts et Métiers 박물관)."
+     "fix": "공식 안내: 개인 촬영만 허용(비상업), 삼각대 금지. 플래시도 불가(paristickets). 삼각대 없이 손으로 버티는 긴 노출/고감도로 바꿀 것. 진자는 1995년부터 걸린 복제품(원본 추는 Arts et Métiers 박물관).",
+     "applied": "note"
     },
     {
      "claim": "체류 opts: 안까지 75분",
@@ -1565,7 +1581,8 @@
      "claim": "뒤쪽 '장 23세 광장'에서 플라잉 버트레스가 더 좋다",
      "status": "wrong",
      "url": "https://www.paris.fr/equipements/square-jean-xxiii-35",
-     "fix": "장 23세 광장(Square Jean-XXIII)은 성당 재건 공사로 2023-09-01~2027-06-30 매일 폐쇄(파리시 공식). 지금은 못 들어간다. 대안: 아르슈베셰 다리(Pont de l'Archevêché)나 투르넬 다리, 좌안 Quai de Montebello에서 뒤편·측면을 찍는다."
+     "fix": "장 23세 광장(Square Jean-XXIII)은 성당 재건 공사로 2023-09-01~2027-06-30 매일 폐쇄(파리시 공식). 지금은 못 들어간다. 대안: 아르슈베셰 다리(Pont de l'Archevêché)나 투르넬 다리, 좌안 Quai de Montebello에서 뒤편·측면을 찍는다.",
+     "applied": "note"
     },
     {
      "claim": "센 강 좌안 생미셸 다리에서 측면 전체",
@@ -1611,7 +1628,8 @@
      "claim": "프랑스식 정형 정원의 원형이고",
      "status": "wrong",
      "url": "https://fr.wikipedia.org/wiki/Jardin_des_Tuileries",
-     "fix": "'원형(prototype)'은 근거 없음. 위키는 '파리에서 가장 중요하고 오래된 프랑스식 정원(jardin à la française)'이라고 쓴다. 표현을 그렇게 고칠 것."
+     "fix": "'원형(prototype)'은 근거 없음. 위키는 '파리에서 가장 중요하고 오래된 프랑스식 정원(jardin à la française)'이라고 쓴다. 표현을 그렇게 고칠 것.",
+     "applied": "note"
     },
     {
      "claim": "이 축이 루브르에서 콩코르드·샹젤리제·개선문·라데팡스까지",

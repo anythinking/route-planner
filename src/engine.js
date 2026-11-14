@@ -127,16 +127,32 @@ export function order(group, start, pref = 'transit', dayStart = null) {
   return seq;
 }
 
+// 운영시간. hours = { open: 'HH:MM', close: 'HH:MM', closed: [요일…](0=일), byDay: { '6': ['09:00', '21:00'] } } — 없는 칸은 제한 없음.
+// dow(그날 요일)를 모르면 휴관일은 못 보고 기본 open/close 만 쓴다.
+const toMin = t => { const [h, m] = String(t).split(':').map(Number); return h * 60 + (m || 0); };
+export function hoursOn(p, dow) {
+  const h = p.hours; if (!h) return null;
+  if (dow != null && (h.closed || []).includes(dow)) return { closed: true };
+  const span = (dow != null && h.byDay?.[dow]) || [h.open, h.close];
+  return { open: span[0] != null ? toMin(span[0]) : null, close: span[1] != null ? toMin(span[1]) : null };
+}
+
 // 순서대로 시각을 쌓는다. legs['from>to']로 구간을 덮어쓴다: 'walk'|'metro'|'taxi' 또는 분(정수).
-export function schedule(ordered, start, dayStart, { legs = {}, pref = 'transit' } = {}) {
+// 문 열기 전에 닿으면 열 때까지 기다리고(wait), 휴관일이거나 닫은 뒤 닿으면 shut 경고를 단다(빼지는 않는다 — 판단은 사람이).
+export function schedule(ordered, start, dayStart, { legs = {}, pref = 'transit', dow = null } = {}) {
   const stops = []; let cur = dayStart, prev = start, walkKm = 0, moveMin = 0;
   for (const p of ordered) {
     const ov = legs[`${prev.id ?? 'start'}>${p.id}`];
     const t = typeof ov === 'number' ? { min: ov, mode: 'custom', km: distanceKm(prev, p) }
             : ov ? travelMin(prev, p, { mode: ov }) : travelMin(prev, p, { pref });
-    const reach = cur + t.min, wait = p.at != null && p.at > reach ? p.at - reach : 0;   // 「이 시각부터」 — 일찍 닿으면 기다린다
+    const reach = cur + t.min, h = hoursOn(p, dow);
+    let wait = p.at != null && p.at > reach ? p.at - reach : 0;   // 「이 시각부터」 — 일찍 닿으면 기다린다
+    if (h?.open != null && h.open > reach + wait) wait = h.open - reach;   // 문 열 때까지
     const arrive = reach + wait, depart = arrive + dwell(p);
-    stops.push({ place: p, arrive, depart, travelMin: t.min, travelMode: t.mode, wait, late: p.at != null && reach > p.at ? reach - p.at : 0 });
+    const shut = h?.closed ? { why: 'closed' }
+               : h?.close != null && arrive >= h.close ? { why: 'after', min: arrive - h.close }
+               : h?.close != null && depart > h.close ? { why: 'short', min: depart - h.close } : null;
+    stops.push({ place: p, arrive, depart, travelMin: t.min, travelMode: t.mode, wait, late: p.at != null && reach > p.at ? reach - p.at : 0, shut });
     if (t.mode === 'walk') walkKm += t.km;
     moveMin += t.min; cur = depart; prev = p;
   }
@@ -181,7 +197,7 @@ function splitRoute(places, { days, start, pref, legs, forDay }) {
   const groups = []; let cur = [];
   for (const p of chain) {
     const d = forDay(groups.length);
-    const trial = schedule([...cur, p], d.start, d.dayStart, { legs, pref: d.pref });
+    const trial = schedule([...cur, p], d.start, d.dayStart, { legs, pref: d.pref, dow: d.dow });
     if (cur.length && trial.end > d.dayEnd && groups.length < days - 1) { groups.push(cur); cur = [p]; }
     else cur.push(p);
   }
@@ -222,7 +238,7 @@ function fillPriority(places, { days, legs, forDay }) {
         const cand = [...b.slice(0, pos), p, ...b.slice(pos)], c = pathCost(cand, d.start, d.pref) - base;
         if (c < added) { added = c; seq = cand; }
       }
-      const end = schedule(seq, d.start, d.dayStart, { legs, pref: d.pref }).end;
+      const end = schedule(seq, d.start, d.dayStart, { legs, pref: d.pref, dow: d.dow }).end;
       const fits = end <= d.dayEnd;
       if (!best || (fits && !best.fits) || (fits === best.fits && (fits ? added < best.added : end < best.end))) best = { i, seq, added, end, fits };
     });
@@ -242,14 +258,15 @@ function manualValid(manual, places) {
 
 // 전체: 나누기(algo) → (순서 → 시간 → 자르기) × 날. manual이 맞으면 나누기·순서·자르기를 건너뛰고 시간만 쌓는다.
 // perDay = { [i]: { dayStart?, dayEnd?, pref?, start? } } — 그날만 다르게. 없는 칸은 전체 값.
-export function plan(places, { days, start, dayStart = 570, dayEnd = 1140, pref = 'transit', legs = {}, manual = null, perDay = {}, algo = 'area' }) {
+// dow0 = 1일차 요일(0=일). 주면 날마다 요일을 세어 휴관일을 본다.
+export function plan(places, { days, start, dayStart = 570, dayEnd = 1140, pref = 'transit', legs = {}, manual = null, perDay = {}, algo = 'area', dow0 = null }) {
   if (!places.length) return { days: [], dropped: [], manual: false };
-  const forDay = i => { const o = perDay?.[i] || {}; return { start: o.start || start, dayStart: o.dayStart ?? dayStart, dayEnd: o.dayEnd ?? dayEnd, pref: o.pref || pref }; };
+  const forDay = i => { const o = perDay?.[i] || {}; return { start: o.start || start, dayStart: o.dayStart ?? dayStart, dayEnd: o.dayEnd ?? dayEnd, pref: o.pref || pref, dow: dow0 == null ? null : (dow0 + i) % 7 }; };
   if (manualValid(manual, places)) {
     const byIdMap = new Map(places.map(p => [p.id, p]));
     const out = manual.map((ids, i) => {
       const d = forDay(i);
-      const day = schedule(ids.map(id => byIdMap.get(id)), d.start, d.dayStart, { legs, pref: d.pref });
+      const day = schedule(ids.map(id => byIdMap.get(id)), d.start, d.dayStart, { legs, pref: d.pref, dow: d.dow });
       day.over = day.end > d.dayEnd;
       day.why = ids.length ? '직접 정한 순서' : '비어 있음';
       return day;
@@ -267,8 +284,8 @@ export function plan(places, { days, start, dayStart = 570, dayEnd = 1140, pref 
   const out = [];
   groups.forEach((g, i) => {
     const d = forDay(i);
-    const d0 = schedule(order(g, d.start, d.pref, d.dayStart), d.start, d.dayStart, { legs, pref: d.pref });
-    const { day, dropped: dr } = trim(d0, { start: d.start, dayStart: d.dayStart, dayEnd: d.dayEnd, dayIndex: i, legs, pref: d.pref });
+    const d0 = schedule(order(g, d.start, d.pref, d.dayStart), d.start, d.dayStart, { legs, pref: d.pref, dow: d.dow });
+    const { day, dropped: dr } = trim(d0, { start: d.start, dayStart: d.dayStart, dayEnd: d.dayEnd, dayIndex: i, legs, pref: d.pref, dow: d.dow });
     dropped.push(...dr);
     day.why = day.stops.length ? (WHY[algo] ? WHY[algo](i) : why(day)) : '전부 예산을 넘겨 뺐다';   // 빈 날도 남겨 번호를 지킨다
     out.push(day);

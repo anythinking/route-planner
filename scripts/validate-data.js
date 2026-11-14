@@ -37,6 +37,16 @@ for (const f of files.filter(f => existsSync(`data/${f}`))) {
   for (const id of Object.keys(c.photo?.places || {})) if (!ids.has(id)) fail(f, `photo.places에 모르는 id ${id}`);
   const missing = [...ids].filter(id => !c.photo?.places?.[id]); if (missing.length) console.log(`  (${f}: 사진 팁 없는 장소 ${missing.length}곳)`);   // 있으면 좋지만 필수는 아니다
   const nosrc = c.places.filter(p => !p.q && !p.src?.coord).map(p => p.id); if (nosrc.length) console.log(`  (${f}: 출처 없는 장소 ${nosrc.length}곳 — q 또는 src.coord: ${nosrc.slice(0, 5).join(', ')})`);   // research/README.md 규칙
+  // 조사(research/<city>/sources.json)에서 틀렸다고 나온 사실은 본문에 반영하거나 이유를 적고 건너뛴다 — applied: "note" | "skip: 이유"
+  const SRC = `research/${c.city}/sources.json`;
+  if (existsSync(SRC)) {
+    const s = JSON.parse(readFileSync(SRC, 'utf8')).places || {};
+    for (const [pid, v] of Object.entries(s)) for (const x of v.facts || []) {
+      if (x.status !== 'wrong') continue;
+      if (!ids.has(pid)) continue;   // 데이터에서 빠진 장소는 반영할 곳이 없다
+      if (!(x.applied === 'note' || /^skip: \S/.test(x.applied || ''))) fail(`${SRC}#${pid}`, `조사 미반영: "${x.claim.slice(0, 30)}"`);
+    }
+  }
   console.log(`${f}: ${(c.places || []).length}곳`);
 }
 if (bad) { console.error(`${bad}건 실패`); process.exit(1); }

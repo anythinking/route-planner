@@ -48,7 +48,8 @@
      "claim": "opts 내부까지 45분",
      "status": "wrong",
      "url": "https://sagradafamilia.org/en/sagrada-familia-ticket",
-     "fix": "경미: 공식 소요시간은 기본 입장 약 1시간(타워 포함 약 1시간 30분). 오디오가이드만 45분(익스프레스 25분)"
+     "fix": "경미: 공식 소요시간은 기본 입장 약 1시간(타워 포함 약 1시간 30분). 오디오가이드만 45분(익스프레스 25분)",
+     "applied": "note"
     }
    ]
   },
@@ -123,7 +124,8 @@
      "claim": "opts 가까이 45분",
      "status": "wrong",
      "url": "https://www.casabatllo.es/en/visit/faqs/",
-     "fix": "경미: 공식 방문 소요 일반 약 1시간, 그 외 약 1시간 15분"
+     "fix": "경미: 공식 방문 소요 일반 약 1시간, 그 외 약 1시간 15분",
+     "applied": "note"
     },
     {
      "claim": "사진: 개인용·삼각대 없이 허용(노트에는 없음, 참고)",
@@ -396,7 +398,8 @@
      "claim": "명칭 「보른 문화센터」",
      "status": "wrong",
      "url": "https://www.enciclopedia.cat/gran-enciclopedia-catalana/el-born.-museu-dhistoria-de-barcelona",
-     "fix": "2025년 4월부터 공식 명칭은 「El Born. Museu d'Història de Barcelona」(옛 El Born Centre de Cultura i Memòria). 현장 표지판도 바뀜"
+     "fix": "2025년 4월부터 공식 명칭은 「El Born. Museu d'Història de Barcelona」(옛 El Born Centre de Cultura i Memòria). 현장 표지판도 바뀜",
+     "applied": "note"
     },
     {
      "claim": "고딕 지구 동쪽의 옛 상인 지구",
@@ -683,7 +686,8 @@
      "claim": "내부는 가이드 투어로만 들어간다",
      "status": "wrong",
      "url": "https://www.palaumusica.cat/ca/visita-el-palau_1674202",
-     "fix": "공식: 가이드 방문(24€) 외에 리플릿 자유 방문(20€)도 있음"
+     "fix": "공식: 가이드 방문(24€) 외에 리플릿 자유 방문(20€)도 있음",
+     "applied": "note"
     },
     {
      "claim": "플래시 금지(삼각대도 금지, 플래시 없는 촬영은 허용)",
@@ -733,7 +737,8 @@
      "claim": "opts 가까이 45분",
      "status": "wrong",
      "url": "https://santpaubarcelona.org/en/visita/visita-lliure/",
-     "fix": "경미: 공식 오디오가이드 방문 소요 60~90분"
+     "fix": "경미: 공식 오디오가이드 방문 소요 60~90분",
+     "applied": "note"
     },
     {
      "claim": "지하 터널은 조명이 낮다",
@@ -797,7 +802,8 @@
      "claim": "티비다보 고도 516.6m",
      "status": "wrong",
      "url": "https://es.wikipedia.org/wiki/Tibidabo",
-     "fix": "영·스 위키 512m, 카탈루냐 위키 516.2m — 516.6은 못 찾음. \"약 512m\"로 쓰거나 출처 명시"
+     "fix": "영·스 위키 512m, 카탈루냐 위키 516.2m — 516.6은 못 찾음. \"약 512m\"로 쓰거나 출처 명시",
+     "applied": "note"
     },
     {
      "claim": "성당(사그라트 코르)이 산 위에 있다",
@@ -834,7 +840,8 @@
      "claim": "관중 수용인원 99,876명",
      "status": "wrong",
      "url": "https://www.fcbarcelona.com/en/club/facilities/spotify-camp-nou",
-     "fix": "구장 공식 소개는 99,354석(개축 전). 현재 개축 중이라 임시 수용(2026-03 기준 약 6만 명대)이고 완공 목표 105,000석 — 숫자 고정 말고 \"개축 중, 완공 시 약 10만 5천 석\""
+     "fix": "구장 공식 소개는 99,354석(개축 전). 현재 개축 중이라 임시 수용(2026-03 기준 약 6만 명대)이고 완공 목표 105,000석 — 숫자 고정 말고 \"개축 중, 완공 시 약 10만 5천 석\"",
+     "applied": "note"
     },
     {
      "claim": "유럽에서 가장 큰 축구 경기장",

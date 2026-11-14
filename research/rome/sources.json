@@ -31,7 +31,8 @@
      "claim": "8만 명 이상 수용",
      "status": "wrong",
      "url": "https://en.wikipedia.org/wiki/Colosseum",
-     "fix": "현대 추정은 5만~8만 명, 평균 약 6.5만 명. 354년 달력 기록의 8.7만은 과대로 본다. '8만 명 이상'은 상한을 넘는 표현."
+     "fix": "현대 추정은 5만~8만 명, 평균 약 6.5만 명. 354년 달력 기록의 8.7만은 과대로 본다. '8만 명 이상'은 상한을 넘는 표현.",
+     "applied": "note"
     },
     {
      "claim": "콘스탄티누스 개선문이 콜로세움과 팔라티노 언덕 사이에 있어 개선문과 외벽을 한 프레임에 담을 수 있다",
@@ -170,7 +171,8 @@
      "claim": "로마 시내에서 가장 오래된 구역",
      "status": "wrong",
      "url": "https://en.wikipedia.org/wiki/Palatine_Hill",
-     "fix": "가장 오래된 구역 중 하나. 기원전 10세기경부터 거주 흔적이 있고 오두막터는 기원전 9~7세기 것이라, 왕정 이전부터 사람이 살았다."
+     "fix": "가장 오래된 구역 중 하나. 기원전 10세기경부터 거주 흔적이 있고 오두막터는 기원전 9~7세기 것이라, 왕정 이전부터 사람이 살았다.",
+     "applied": "note"
     },
     {
      "claim": "파르네세 정원 테라스에서 포로 로마노를 내려다본다",
@@ -387,13 +389,15 @@
      "claim": "4월 말부터 진달래 화분이 계단을 덮는다",
      "status": "wrong",
      "url": "https://www.turismoroma.it/en/events/mostra-delle-azalee-capitoline-piazza-di-spagna",
-     "fix": "2026년 전시는 4/16~5/17(4월 중순 시작). 보통 4/21 직전 시작해 5월 초~중순까지. 식물은 흰색·연보라 아잘레아(철쭉류)."
+     "fix": "2026년 전시는 4/16~5/17(4월 중순 시작). 보통 4/21 직전 시작해 5월 초~중순까지. 식물은 흰색·연보라 아잘레아(철쭉류).",
+     "applied": "note"
     },
     {
      "claim": "체류 앉았다 가기 30분",
      "status": "wrong",
      "url": "https://en.wikipedia.org/wiki/Spanish_Steps",
-     "fix": "앉는 것이 금지(벌금 250유로)이므로 '앉았다 가기'는 성립하지 않음. 라벨을 '계단 위 전망까지 오르기' 등으로 바꾸고 30분은 오르기+사진 기준으로 유지 가능."
+     "fix": "앉는 것이 금지(벌금 250유로)이므로 '앉았다 가기'는 성립하지 않음. 라벨을 '계단 위 전망까지 오르기' 등으로 바꾸고 30분은 오르기+사진 기준으로 유지 가능.",
+     "applied": "note"
     },
     {
      "claim": "체류 지나며 15분",
@@ -525,13 +529,15 @@
      "claim": "체류 핵심만 60분",
      "status": "wrong",
      "url": "https://visitingthevatican.com/how-much-time-do-you-need-for-the-vatican-museums/",
-     "fix": "시스티나까지 가는 핵심 동선만도 보통 2~3시간. 60분은 어렵다. 적정 120~150분."
+     "fix": "시스티나까지 가는 핵심 동선만도 보통 2~3시간. 60분은 어렵다. 적정 120~150분.",
+     "applied": "note"
     },
     {
      "claim": "체류 한 바퀴 120분",
      "status": "wrong",
      "url": "https://visitingthevatican.com/how-much-time-do-you-need-for-the-vatican-museums/",
-     "fix": "전체를 여유 있게 보면 4~5시간. 적정 240분 안팎(최소 180분)."
+     "fix": "전체를 여유 있게 보면 4~5시간. 적정 240분 안팎(최소 180분).",
+     "applied": "note"
     }
    ]
   },
@@ -597,7 +603,8 @@
      "claim": "체류 내부까지 45분",
      "status": "wrong",
      "url": "https://www.artvisitguide.com/st-peters-dome-rome-guide/",
-     "fix": "대성당 내부만 약 60분 안내(보안 검색 줄 별도). 돔까지 하면 2.5시간 안팎"
+     "fix": "대성당 내부만 약 60분 안내(보안 검색 줄 별도). 돔까지 하면 2.5시간 안팎",
+     "applied": "note"
     }
    ]
   },
@@ -635,7 +642,8 @@
      "claim": "현재는 군사 박물관으로 사용",
      "status": "wrong",
      "url": "https://www.turismoroma.it/it/luoghi/castel-santangelo",
-     "fix": "현재는 국립 박물관(Museo Nazionale di Castel Sant'Angelo)이자 기념물·고고 지구. 조각·회화·무기·가구·이탈리아 육군 유물을 전시. 군사공학 박물관은 1906년 개관해 1939년에 이전함"
+     "fix": "현재는 국립 박물관(Museo Nazionale di Castel Sant'Angelo)이자 기념물·고고 지구. 조각·회화·무기·가구·이탈리아 육군 유물을 전시. 군사공학 박물관은 1906년 개관해 1939년에 이전함",
+     "applied": "note"
     },
     {
      "claim": "산탄젤로 다리 위 천사상(다리 난간의 천사 조각)",
@@ -691,7 +699,8 @@
      "claim": "note 말미 'R.'에서 끊긴 문장",
      "status": "wrong",
      "url": "https://en.wikipedia.org/wiki/Trastevere",
-     "fix": "'R. XIII', 즉 13번째 리오네로 이어져야 하는 잘린 문장. 문장 완성 필요."
+     "fix": "'R. XIII', 즉 13번째 리오네로 이어져야 하는 잘린 문장. 문장 완성 필요.",
+     "applied": "note"
     },
     {
      "claim": "산타 마리아 인 트라스테베레 정면(종탑 쪽 포함)에 중세 모자이크가 있다",
@@ -879,7 +888,8 @@
      "claim": "로마에서 가장 큰 공원",
      "status": "wrong",
      "url": "https://en.wikipedia.org/wiki/Villa_Borghese_gardens",
-     "fix": "약 80ha로 로마 공공공원 중 세 번째 크기(빌라 도리아 팜필리, 빌라 아다 다음)"
+     "fix": "약 80ha로 로마 공공공원 중 세 번째 크기(빌라 도리아 팜필리, 빌라 아다 다음)",
+     "applied": "note"
     },
     {
      "claim": "핀초 테라스가 공원 서쪽 끝에 있다",
@@ -960,7 +970,8 @@
      "claim": "36m 높이의 플라미니오 오벨리스크",
      "status": "wrong",
      "url": "https://it.wikipedia.org/wiki/Obelisco_Flaminio",
-     "fix": "오벨리스크 자체는 약 24~25.9m, 받침과 십자가를 포함하면 36.5m"
+     "fix": "오벨리스크 자체는 약 24~25.9m, 받침과 십자가를 포함하면 36.5m",
+     "applied": "note"
     },
     {
      "claim": "핀초 테라스에서 내려다보면 광장 전체가 보인다",
@@ -1060,7 +1071,8 @@
      "claim": "체류 핵심만 60분",
      "status": "wrong",
      "url": "https://headout.com/blog/capitoline-museums-rome",
-     "fix": "핵심만 훑어도 보통 90분 안팎, 권장 체류는 약 2시간. 60분은 짧다 → 90분."
+     "fix": "핵심만 훑어도 보통 90분 안팎, 권장 체류는 약 2시간. 60분은 짧다 → 90분.",
+     "applied": "note"
     },
     {
      "claim": "체류 한 바퀴 120분",
@@ -1091,7 +1103,8 @@
      "claim": "광장이 1871년 이탈리아 통일을 기념하려고 조성되었다",
      "status": "wrong",
      "url": "https://it.wikipedia.org/wiki/Piazza_Venezia",
-     "fix": "광장은 15세기 팔라초 베네치아(1455년 착공, 광장 이름의 유래) 앞 공간이 원형이고, 비토리아노 부지를 위해 19세기 말~1911년에 확장·대칭 정비됨. 1871년은 로마가 수도가 된 해에 가까움."
+     "fix": "광장은 15세기 팔라초 베네치아(1455년 착공, 광장 이름의 유래) 앞 공간이 원형이고, 비토리아노 부지를 위해 19세기 말~1911년에 확장·대칭 정비됨. 1871년은 로마가 수도가 된 해에 가까움.",
+     "applied": "note"
     },
     {
      "claim": "광장 안(가장자리)에 비토리오 에마누엘레 2세 기념관이 있다",
@@ -1358,7 +1371,8 @@
      "claim": "고대 로마에서 가장 먼저 만들어진 도로",
      "status": "wrong",
      "url": "https://en.wikipedia.org/wiki/Appian_Way",
-     "fix": "가장 오래된 도로가 아니라 '초기 도로 중 하나이자 군대 이동용으로 처음 놓은 장거리 간선도로'(아피우스 클라우디우스 카이쿠스가 감찰관 때 착수)."
+     "fix": "가장 오래된 도로가 아니라 '초기 도로 중 하나이자 군대 이동용으로 처음 놓은 장거리 간선도로'(아피우스 클라우디우스 카이쿠스가 감찰관 때 착수).",
+     "applied": "note"
     },
     {
      "claim": "체칠리아 메텔라 영묘는 아피아 가도 위(약 3로마마일, 공원 안)에 있다",
@@ -1388,7 +1402,8 @@
      "claim": "체류 한 바퀴 60분",
      "status": "wrong",
      "url": "https://www.turismoroma.it/en/itineraries/la-appia-antica",
-     "fix": "영묘~빌라 구간만 걸어도 2~4시간 잡는 게 일반적(외관만 훑는 최소 약 45분). '한 바퀴'는 120~180분이 적정."
+     "fix": "영묘~빌라 구간만 걸어도 2~4시간 잡는 게 일반적(외관만 훑는 최소 약 45분). '한 바퀴'는 120~180분이 적정.",
+     "applied": "note"
     }
    ]
   },
@@ -1554,7 +1569,8 @@
      "claim": "note 문장이 'R.'에서 끊겨 있다",
      "status": "wrong",
      "url": "https://ko.wikipedia.org/wiki/몬티_(로마)",
-     "fix": "원문은 'R. I라고 표기되며 로마 1구에 속한다'까지 이어짐"
+     "fix": "원문은 'R. I라고 표기되며 로마 1구에 속한다'까지 이어짐",
+     "applied": "note"
     },
     {
      "claim": "마돈나 데이 몬티 광장 분수 둘레가 저녁 모임 자리다",
@@ -1648,7 +1664,8 @@
      "claim": "상설은 촬영 허용, 기획전은 제한이 붙기도 한다",
      "status": "wrong",
      "url": "https://www.maxxi.art/en/indicazioni-per-i-visitatori/",
-     "fix": "공식 안내: 광장·로비는 촬영 허용, 전시실 안은 사진·영상 촬영 불가(상설·기획 구분 없음). 상업·전문 촬영은 재단 허가 필요"
+     "fix": "공식 안내: 광장·로비는 촬영 허용, 전시실 안은 사진·영상 촬영 불가(상설·기획 구분 없음). 상업·전문 촬영은 재단 허가 필요",
+     "applied": "note"
     },
     {
      "claim": "체류 핵심만 60분",

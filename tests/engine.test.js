@@ -360,3 +360,38 @@ test('at: 자동 순서에서 at이 있는 곳은 그 시각 직전 자리에 �
   const t = res.days[0].stops.find(s => s.place.id === 'tower');
   assert.ok(t.arrive >= 16 * 60, `arrive ${t.arrive}`);
 });
+
+// ── 운영시간 ──
+import { schedule as sch2, plan as plan3, hoursOn } from '../src/engine.js';
+const MUSEUM = P('museum', '미술관', 51.5080, -0.1281, 1, 60, { hours: { open: '10:00', close: '18:00', closed: [1] } });
+
+test('hours: 문 열기 전에 닿으면 열 때까지 기다린다', () => {
+  const d = sch2([MUSEUM], { ...MUSEUM, id: 'start' }, 540, { legs: { 'start>museum': 0 } });   // 9:00 도착
+  assert.equal(d.stops[0].wait, 60);
+  assert.equal(d.stops[0].arrive, 600);
+  assert.equal(d.stops[0].shut, null);
+});
+
+test('hours: 닫은 뒤 닿으면 after 경고, 닫기 전에 못 나오면 short 경고', () => {
+  const late = sch2([MUSEUM], { ...MUSEUM, id: 'start' }, 1100, { legs: { 'start>museum': 0 } });   // 18:20
+  assert.deepEqual(late.stops[0].shut, { why: 'after', min: 20 });
+  const tight = sch2([MUSEUM], { ...MUSEUM, id: 'start' }, 1050, { legs: { 'start>museum': 0 } });  // 17:30 + 60분
+  assert.deepEqual(tight.stops[0].shut, { why: 'short', min: 30 });
+});
+
+test('hours: 월요일 휴관 미술관이 월요일에 배정되면 경고 (plan dow0)', () => {
+  const start = { lat: 51.5080, lng: -0.1281 };
+  const mon = plan3([MUSEUM], { days: 1, start, dow0: 1 });
+  assert.deepEqual(mon.days[0].stops[0].shut, { why: 'closed' });
+  const tue = plan3([MUSEUM], { days: 2, start, dow0: 0, manual: [[], ['museum']] });   // 일요일 출발 → 2일차가 월요일
+  assert.deepEqual(tue.days[1].stops[0].shut, { why: 'closed' });
+  const sun = plan3([MUSEUM], { days: 1, start, dow0: 0 });
+  assert.equal(sun.days[0].stops[0].shut, null);
+});
+
+test('hours: 요일을 모르면 휴관일은 안 보고, 요일별 시간(byDay)이 기본을 덮는다', () => {
+  assert.deepEqual(hoursOn(MUSEUM, null), { open: 600, close: 1080 });
+  const fri = { ...MUSEUM, hours: { ...MUSEUM.hours, byDay: { 5: ['10:00', '21:00'] } } };
+  assert.deepEqual(hoursOn(fri, 5), { open: 600, close: 1260 });
+  assert.equal(hoursOn({ ...MUSEUM, hours: undefined }, 1), null);
+});
