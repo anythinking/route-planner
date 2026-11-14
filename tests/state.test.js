@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULTS, encode, decode, resolvePlaces } from '../src/state.js';
+import { DEFAULTS, encode, decode, resolvePlaces, planHash } from '../src/state.js';
 
 const CITY = { city: 'london', name: '런던', center: [51.507, -0.128], places: [
   { id: 'stpaul', name: '세인트폴', lat: 51.5138, lng: -0.0984, weight: 1,
@@ -147,4 +147,16 @@ test('at: 해시 at=id:분 이 왕복하고, 범위 밖·모르는 형식은 버
   const st = dec2('#c=london&d=1&p=tower:0,stpaul:0&at=tower:1050,stpaul:9999,bad');
   assert.deepEqual(st.at, { tower: 1050 });
   assert.match(enc2(st), /at=tower%3A1050|at=tower:1050/);
+});
+
+// 옛 링크 골든 — 저장된 여행의 해시가 바뀌면 고친 기록(edits)의 비교가 어긋나고 옛 링크가 다르게 열린다
+const GOLDEN = [
+  ['#c=london&d=3&t=570&e=1140&p=bm:0,stpaul:1&m=bm', 'c=london&d=3&t=570&e=1140&p=bm%3A0%2Cstpaul%3A1&m=bm'],
+  ['#c=paris&d=2&t=600&e=1200&s=48.85060,2.28660&p=louvre:1&u=카페~48.86000~2.34000~60&o=louvre,u0|&l=start>louvre:taxi&at=u0:1080&ds=1:t540,vtaxi&v=taxi&a=route&dt=2026-12-01',
+    'c=paris&d=2&t=600&e=1200&s=48.85060%2C2.28660&p=louvre%3A1&at=u0%3A1080&u=%EC%B9%B4%ED%8E%98%7E48.86000%7E2.34000%7E60&v=taxi&a=route&l=start%3Elouvre%3Ataxi&o=louvre%2Cu0%7C&dt=2026-12-01&ds=1%3At540%2Cvtaxi'],
+  ['#c=tokyo&d=4&t=570&e=1140&p=senso:0&tab=mine&pr=abc123&lg=2', 'c=tokyo&d=4&t=570&e=1140&p=senso%3A0'],   // 탭·여행·구간 번호는 저장하지 않는다
+];
+for (const [i, [link, want]] of GOLDEN.entries()) test(`planHash 골든 ${i + 1} — 옛 링크가 같은 해시로 저장된다`, () => {
+  assert.equal(planHash(decode(link)), want);
+  assert.equal(planHash(decode('#' + want)), want);   // 저장한 것을 다시 열어 저장해도 그대로
 });

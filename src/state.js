@@ -106,6 +106,9 @@ export function decode(hash) {
   return st;
 }
 
+// 여행에 저장하는 플랜 해시 — 화면 상태(탭·열린 여행·구간 번호)는 뺀다. 여행에 저장하는 길은 전부 이것을 쓴다
+export const planHash = st => encode({ ...st, tab: 'plan', pr: null, lg: 0 });
+
 // 해시 상태 + 도시 데이터 → 엔진 입력. 모르는 id 버림, opt 클램프, 사용자 장소는 must.
 export function resolvePlaces(st, city) {
   const out = [];
