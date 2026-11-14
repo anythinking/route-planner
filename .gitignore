@@ -5,3 +5,4 @@ reference/
 test-results/
 playwright-report/
 .playwright-mcp/
+e2e-server/.auth/
