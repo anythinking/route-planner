@@ -69,33 +69,20 @@ create policy "own photo files" on storage.objects for all
 
 ## 할 일 — SQL Editor에서 실행 (영철)
 
-### ⓪ 준비물 체크 저장 (2026-10-15 추가, 미실행 — 이게 없으면 체크가 브라우저에만 남는다)
-```sql
-alter table projects add column if not exists packing jsonb not null default '{}';
-```
+### 마이그레이션 — `supabase/migrations/` 를 번호순으로
+DB 구조는 전부 `supabase/migrations/` 의 번호 붙은 파일에 있다. 실행 순서는 이렇다.
+1. 먼저 `docs/서버-상태-조회.sql` 을 SQL Editor 에 통째로 붙여 Run — 읽기만 하고 아무것도 안 바꾼다. 결과 맨 위 「01 원장」 줄이 적용된 번호 목록이다(원장 표가 없으면 그렇다고 나온다).
+2. `select id from _migrations` 에 **없는 번호만**, 작은 번호부터 하나씩 새 탭에 통째로 붙여 Run. 원장 표가 아직 없으면 `0000_ledger.sql` 부터.
+3. 각 파일은 한 트랜잭션이라 중간에 실패하면 아무것도 안 바뀐다. 이미 적용된 번호를 다시 돌리면 첫 줄에서 「이미 적용됨」 오류로 멈춘다 — 정상이다.
 
-### ③ 공개 플랜 (2026-10-15 추가, 미실행)
-```sql
-alter table projects add column if not exists is_public boolean not null default false;
-create policy "public projects readable" on projects for select using (is_public);
-```
-실행한 뒤 "됐어" → 여행마다 「공개」 스위치, 공개 링크 `#pub=<id>`, 홈에 「다른 사람의 플랜」 카드, 「내 걸로 복사」.
+| 번호 | 들어가는 것 | 서버 (2026-11-14 anon 키 조회 기준) |
+|---|---|---|
+| `0000_ledger` | 원장 표 `_migrations`. 돌리면 이미 있는 0001·0002 를 원장에 적어 둔다 | **미적용** |
+| `0001_base` | 여행·사진·댓글 표, 준비물(`packing`)·공개 스위치(`is_public`) 열, 「내 것만」 권한 | 적용됨 (원장엔 0000 이 적는다) |
+| `0002_sharing` | 공유 범위(`visibility`)·`edits`·멤버·초대 표, 멤버·편집자 RLS, 초대 수락 함수, 공개 플랜 비로그인 읽기 | 적용됨 (원장엔 0000 이 적는다) |
+| `0003_account` | 회원 탈퇴 함수 `delete_my_account` | **미적용** — 안 돌리면 「탈퇴」가 아무것도 지우지 않고 안내 문구로 멈춘다 |
 
-### ④ 플랜 댓글 (메시지의 첫 형태 — ③ 다음)
-```sql
-create table comments (
-  id uuid primary key default gen_random_uuid(),
-  project_id uuid not null references projects(id) on delete cascade,
-  user_id uuid not null references auth.users(id) on delete cascade,
-  body text not null check (char_length(body) <= 1000),
-  created_at timestamptz not null default now()
-);
-grant select, insert, delete on comments to authenticated;
-alter table comments enable row level security;
-create policy "comments on public projects readable" on comments for select using (exists (select 1 from projects p where p.id = project_id and (p.is_public or p.user_id = auth.uid())));
-create policy "own comments" on comments for insert with check (auth.uid() = user_id);
-create policy "delete own comments" on comments for delete using (auth.uid() = user_id);
-```
+비밀번호 재설정 메일이 돌아올 주소: Authentication → URL Configuration 의 Redirect URLs 에 `https://anythinking.github.io/route-planner/` 가 있어야 한다(로그인 링크 때 이미 넣었으면 그대로).
 
 ### ⑤ AI 플랜 대화 — Edge Function 배포 (영철, 10분 · **2026-11-08 기준 미배포**, 함수 주소가 404)
 화면에선 `src/config.js`의 `FEATURES.ai`가 `false`라 「✦ AI에게 말하기」가 숨어 있다. 아래를 마치면 `true`로 바꾸고 `npm run bump`.
@@ -112,11 +99,3 @@ create policy "delete own comments" on comments for delete using (auth.uid() = u
 - 편집 표시: `projects.hash`를 바꾸는 저장마다 `project_edits (project_id, user_id, at, summary)`에 한 줄 → 결과 화면 각 정류장·살 것 항목 옆에 「영철」「형」 태그(마지막으로 만진 사람).
 - 동시 편집 충돌: 저장 시 `updated_at`이 내가 읽은 것과 다르면 "○○가 먼저 고쳤다 — 다시 불러오기".
 - 실시간은 Supabase Realtime(채널 구독)으로 나중에.
-
-### ⑦ 공유 한 체계 (2026-10-17, 미실행) — ③·⑥을 합쳤다
-`docs/sharing.sql` 을 새 탭에 통째로 붙여 Run. 들어가는 것: 공유 범위(비공개·링크 초대·공개), 멤버·초대 표, 멤버도 읽고(편집자는 고치고) 사진도 보는 RLS, 초대 수락 함수, 공개 플랜은 로그인 없이 읽기.
-실행 전엔 사이트의 「공유」 패널이 "서버 준비 전"이라고 뜬다.
-
-### ⑧ 회원 탈퇴 (2026-11-02 추가 · **2026-11-08 기준 미실행** — anon 키로 `delete_my_account` rpc를 불러 보면 PGRST202)
-`docs/account.sql` 을 SQL Editor 에서 한 번 돌린다. 안 돌리면 「탈퇴」가 아무것도 지우지 않고 "서버에 docs/account.sql 을 먼저 돌려야 해요"로 멈춘다.
-비밀번호 재설정 메일이 돌아올 주소: Authentication → URL Configuration 의 Redirect URLs 에 `https://anythinking.github.io/route-planner/` 가 있어야 한다(로그인 링크 때 이미 넣었으면 그대로).
