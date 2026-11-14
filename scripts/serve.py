@@ -36,8 +36,8 @@ LOCAL_HOSTS = {f'localhost:{PORT}', f'127.0.0.1:{PORT}', f'[::1]:{PORT}'}
 LAN_HOSTS = set()   # --lan 일 때 이 맥 LAN 주소:PORT (메모만)
 
 # 내주는 정적 파일 — 이 밖은 404
-STATIC_FILES = {'index.html', '404.html', 'manifest.webmanifest', 'robots.txt', 'sitemap.xml', 'docs/화면-지도.html'}
-STATIC_DIRS = ('src/', 'data/', 'assets/', 'docs/map-shots/')
+STATIC_FILES = {'index.html', '404.html', 'manifest.webmanifest', 'sw.js', 'robots.txt', 'sitemap.xml', 'docs/화면-지도.html'}
+STATIC_DIRS = ('src/', 'data/', 'assets/', 'vendor/', 'docs/map-shots/')
 
 CLAUDE_TOOLS = ['Read(./**)', 'Grep', 'Glob', 'Edit(./**)', 'Write(./**)', 'Bash']
 CLAUDE_DENY = ['Edit(./.git/**)', 'Write(./.git/**)']
