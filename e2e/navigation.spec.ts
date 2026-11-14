@@ -11,7 +11,7 @@ async function startWithTrip(page: Page) {
   await page.goto('/?local=1#tab=home');
   await page.evaluate(() => localStorage.clear());
   await page.goto('/?local=1#tab=mine');
-  await page.getByPlaceholder('이름').fill('테스터');
+  await page.getByPlaceholder('이름', { exact: true }).fill('테스터');
   await page.getByRole('button', { name: '시작' }).click();
   page.once('dialog', d => d.accept('테스트 여행'));
   await page.getByRole('button', { name: '지금 플랜으로 새 여행' }).click();
@@ -126,7 +126,7 @@ test.describe('플랜 — 브라우저 창 대신 화면 안 입력', () => {
     await page.goto('/?local=1#tab=home');
     await page.evaluate(() => localStorage.clear());
     await page.goto('/?local=1#tab=mine');
-    await page.getByPlaceholder('이름').fill('테스터');
+    await page.getByPlaceholder('이름', { exact: true }).fill('테스터');
     await page.getByRole('button', { name: '시작' }).click();
     await page.goto('/?local=1#c=london&d=2&p=stpaul:0,tate:0');
     await page.getByRole('button', { name: '여행으로 저장' }).click();
