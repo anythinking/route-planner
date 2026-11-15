@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULTS } from '../src/state.js';
-import { perDay, assignment, makeManual, togglePlace, moveTo, dropToDay, removeDay, setDay, hull } from '../src/plan-ops.js';
+import { perDay, assignment, makeManual, togglePlace, toPool, spreadPool, moveTo, dropToDay, removeDay, setDay, hull } from '../src/plan-ops.js';
 
 const P = (id, lat, lng, min = 60, def = 0) => ({ id, name: id, lat, lng, weight: 1, opts: [{ label: '보기', min }, { label: '길게', min: min * 2 }], default: def });
 const CITY = { center: [51.507, -0.128], places: [
@@ -16,7 +16,7 @@ test('perDay — 날짜별 설정을 엔진 꼴로', () => {
 });
 
 test('assignment — 고른 곳이 없으면 빈 날만 일수만큼', () => {
-  assert.deepEqual(assignment(st({ d: 2 }), CITY), { days: [[], []], auto: true, dropped: [] });
+  assert.deepEqual(assignment(st({ d: 2 }), CITY), { days: [[], []], auto: true, dropped: [], pool: [] });
 });
 
 test('assignment — 자동이면 고른 곳이 전부 어느 날엔가 들어간다', () => {
@@ -25,9 +25,9 @@ test('assignment — 자동이면 고른 곳이 전부 어느 날엔가 들어�
   assert.deepEqual([...a.days.flat(), ...a.dropped].sort(), ['borough', 'buck', 'soho', 'stpaul']);
 });
 
-test('assignment — 직접 배정(o)이면 그대로, 모르는 id는 버리고 새로 고른 곳은 활성 날에 붙인다', () => {
-  const a = assignment(st({ d: 3, p: { stpaul: 0, borough: 0, buck: 0 }, o: [['borough', 'gone'], ['stpaul']] }), CITY, { activeDay: 0 });
-  assert.deepEqual(a, { days: [['borough', 'buck'], ['stpaul'], []], auto: false, dropped: [] });
+test('assignment — 직접 배정(o)이면 그대로, 모르는 id는 버리고, 어느 날에도 없는 곳은 미정으로 남는다', () => {
+  const a = assignment(st({ d: 3, p: { stpaul: 0, borough: 0, buck: 0 }, o: [['borough', 'gone'], ['stpaul']] }), CITY);
+  assert.deepEqual(a, { days: [['borough'], ['stpaul'], []], auto: false, dropped: [], pool: ['buck'] });
 });
 
 test('makeManual — 자동 배정을 굳히고, 빠진 곳은 마지막 날에 붙인다', () => {
@@ -39,10 +39,45 @@ test('makeManual — 자동 배정을 굳히고, 빠진 곳은 마지막 날에 
   const fixed = [['a'], ['b']]; assert.equal(makeManual(st({ o: fixed }), CITY), fixed);
 });
 
-test('togglePlace — 고르면 기본 선택지로, 직접 배정이면 활성 날에 붙인다', () => {
-  assert.deepEqual(togglePlace(st({}), CITY, 'soho'), { p: { soho: 1 }, m: [], o: null, at: {} });
-  const p = togglePlace(st({ p: { stpaul: 0 }, o: [['stpaul']] }), CITY, 'bm', { activeDay: 2 });
+test('togglePlace — 날을 안 주면 미정으로(어느 날에도 안 들어간다), 주면 그날로', () => {
+  const fresh = togglePlace(st({ d: 2 }), CITY, 'soho');
+  assert.deepEqual(fresh.p, { soho: 1 });
+  assert.deepEqual(fresh.o, [[], []]);   // 담았는데 날은 비어 있다 = 미정
+  assert.deepEqual(assignment({ ...st({ d: 2 }), ...fresh }, CITY).pool, ['soho']);
+  const p = togglePlace(st({ p: { stpaul: 0 }, o: [['stpaul']] }), CITY, 'bm', { day: 2 });
   assert.deepEqual(p.o, [['stpaul'], [], ['bm']]);
+});
+
+test('togglePlace — 담아도 이미 날에 들어간 곳의 배정은 그대로다', () => {
+  const s = st({ d: 2, p: { stpaul: 0, borough: 0 }, o: [['stpaul'], ['borough']] });
+  const p = togglePlace(s, CITY, 'bm');
+  assert.deepEqual(p.o, [['stpaul'], ['borough']]);
+  assert.deepEqual(assignment({ ...s, ...p }, CITY).pool, ['bm']);
+});
+
+test('toPool — 날에 든 곳을 미정으로 빼고, 안 고른 곳이면 고르면서 미정에 담는다', () => {
+  const s = st({ d: 2, p: { stpaul: 0, borough: 0 }, o: [['stpaul', 'borough'], []] });
+  assert.deepEqual(toPool(s, CITY, 'borough').o, [['stpaul'], []]);
+  const n = toPool(s, CITY, 'soho');
+  assert.deepEqual(n.p, { stpaul: 0, borough: 0, soho: 1 });
+  assert.deepEqual(assignment({ ...s, ...n }, CITY).pool, ['soho']);
+  assert.equal(toPool(s, CITY, 'ghost'), null);
+});
+
+test('spreadPool — 미정만 날에 나눠 담고, 이미 든 곳은 그대로 둔다', () => {
+  const s = st({ d: 2, p: { stpaul: 0, borough: 0, buck: 0, soho: 0 }, o: [['stpaul'], []] });
+  assert.deepEqual(assignment(s, CITY).pool.sort(), ['borough', 'buck', 'soho']);
+  const r = spreadPool(s, CITY);
+  assert.equal(r.o[0][0], 'stpaul');   // 1일차 맨 앞은 원래 있던 곳
+  assert.deepEqual([...r.o.flat(), ...r.left].sort(), ['borough', 'buck', 'soho', 'stpaul']);
+  assert.deepEqual(assignment({ ...s, o: r.o }, CITY).pool, r.left);
+  assert.equal(spreadPool(st({ d: 2, p: { stpaul: 0 }, o: [['stpaul'], []] }), CITY), null);   // 미정이 없으면 null
+});
+
+test('spreadPool — 날이 다 비어 있으면 자동 나누기와 같은 결과', () => {
+  const s = st({ d: 2, p: { stpaul: 0, borough: 0, buck: 0, soho: 0 }, o: [[], []] });
+  const r = spreadPool(s, CITY);
+  assert.deepEqual(r.o.map(d => [...d]), assignment(st({ d: 2, p: s.p }), CITY).days);
 });
 
 test('togglePlace — 빼면 꼭·고정 시각·배정에서도 같이 빠진다', () => {

@@ -530,26 +530,26 @@ function restoreScroll(side, sy, st) {
 // Task 8·9에서 채운다
 const WEIGHT_LABEL = { 1: '1순위 — 이 도시를 대표', 2: '2순위', 3: '3순위' };
 
-let activeDay = 0;   // 장소 고르기에서 「여기에 추가」로 찍어 둔 날 (화면 상태)
+let addDay = null;   // 「담으면」 — 담은 곳이 들어갈 날. null이면 미정 (화면 상태)
 // 날짜별 설정(ds) → 엔진의 perDay 꼴
 const perDay = () => ops.perDay(state);
 const setDay = (i, patch) => setState(ops.setDay(state, i, patch));
 let pickDayStart = null;   // 「이 날 출발점 찍기」 중인 날
 
 // 배정·고르기 — 계산은 plan-ops.js, 여기선 지금 상태와 활성 날을 넘겨 적용만 한다
-const assignment = () => ops.assignment(state, city, { activeDay });
-const makeManual = () => ops.makeManual(state, city, { activeDay });
-// 고르면 어느 날에 들어갔는지 알린다 — 폰에선 담기 목록을 보는 동안 노선이 화면 밖이다
-const togglePlace = id => { const adding = !(id in state.p); setState(ops.togglePlace(state, city, id, { activeDay })); if (adding) { const d = dayOf(id); toast(d < 0 ? `${placeName(id)} — 시간이 모자라 빠졌어요(★로 꼭 넣기)` : `${placeName(id)} → ${d + 1}일차`, { undo: true }); } };
-// 내 장소 추가 — day가 숫자면 그날로(직접 배정으로 굳음), null이면 직접 모드일 때 활성 날, 자동 모드면 자동
-function addUserPlace(u, day = null) {
+const assignment = () => ops.assignment(state, city);
+const makeManual = () => ops.makeManual(state, city);
+// 고르면 어디로 들어갔는지 알린다 — 폰에선 담기 목록을 보는 동안 노선이 화면 밖이다
+const togglePlace = id => { const adding = !(id in state.p); setState(ops.togglePlace(state, city, id, { day: addDay })); if (adding) toast(addDay == null ? `${placeName(id)} → 미정` : `${placeName(id)} → ${addDay + 1}일차`, { undo: true }); };
+// 내 장소 추가 — day가 숫자면 그날로, null이면 미정으로. 어느 쪽이든 직접 배정으로 굳는다
+function addUserPlace(u, day = addDay) {
   const idx = state.u.length, id = `u${idx}`;
-  let o = state.o ? state.o.map(d => [...d]) : null;
-  if (day != null) { o = o || makeManual(); while (o.length <= day) o.push([]); o[day].push(id); activeDay = day; }
-  else if (o) { while (o.length <= activeDay) o.push([]); o[activeDay].push(id); }
+  const o = makeManual().map(d => [...d]);
+  if (day != null) { while (o.length <= day) o.push([]); o[day].push(id); }
   setState({ u: [...state.u, u], o });
+  toast(day == null ? `${u.name} → 미정` : `${u.name} → ${day + 1}일차`, { undo: true });
 }
-// 날 고르기 — 4일 이하면 알약 버튼, 5일 이상이면 드롭박스. value는 ''(첫 선택지) 또는 날 번호 문자열
+// 날 고르기 — 4일 이하면 알약 버튼, 5일 이상이면 드롭박스. value는 ''(첫 선택지 = 미정) 또는 날 번호 문자열
 function dayPicker(nDays, value, onChange, first = null) {
   const opts = [...(first ? [['', first]] : []), ...Array.from({ length: nDays }, (_, i) => [String(i), `${i + 1}일차`])];
   if (nDays <= 4) {
@@ -580,8 +580,9 @@ function renderDayCfg(i) {
   return cfg;
 }
 // id 를 i일차의 역 refId 앞(before=true)이나 뒤에 끼운다 — 끌어 놓기와 「옮기기」가 같이 쓴다
-function moveTo(id, i, refId, before) { const from = dayOf(id); const r = ops.moveTo(state, city, id, i, refId, before); if (!r) return; activeDay = i; setState(r); movedToast(id, from, i); }
-function dropToDay(id, i) { const from = dayOf(id); const r = ops.dropToDay(state, city, id, i); if (!r) return; activeDay = i; setState(r); movedToast(id, from, i); }
+function moveTo(id, i, refId, before) { const from = dayOf(id); const r = ops.moveTo(state, city, id, i, refId, before); if (!r) return; setState(r); movedToast(id, from, i); }
+function dropToDay(id, i) { const from = dayOf(id); const r = ops.dropToDay(state, city, id, i); if (!r) return; setState(r); movedToast(id, from, i); }
+function toPool(id) { const from = dayOf(id); const r = ops.toPool(state, city, id); if (!r) return; setState(r); toast(from < 0 ? `${placeName(id)} → 미정` : `${placeName(id)} — ${from + 1}일차에서 빼 미정으로`, { undo: true }); }
 const dayOf = id => assignment().days.findIndex(d => d.includes(id));
 const placeName = id => city.places.find(p => p.id === id)?.name || state.u[Number(id.slice(1))]?.name || id;
 // 옮긴 뒤 — 노선이 화면 밖일 수 있어 무엇이 어디로 갔는지 알리고, 되돌리기를 손 닿는 곳에 둔다
@@ -686,7 +687,8 @@ function renderPlan(side, entering) {
   const byId = new Map(places.map(p => [p.id, p]));
   const a = assignment();
   const start = state.s || { lat: city.center[0], lng: city.center[1] };
-  const result = places.length ? plan(places, { days: state.d, start, dayStart: state.t, dayEnd: state.e, pref: state.v, legs: state.l, manual: a.auto ? null : a.days, perDay: perDay(), algo: state.a }) : { days: [], dropped: [] };
+  const onRoute = a.auto ? places : places.filter(p => a.days.some(d => d.includes(p.id)));   // 미정은 노선에서 빼고 센다
+  const result = onRoute.length ? plan(onRoute, { days: state.d, start, dayStart: state.t, dayEnd: state.e, pref: state.v, legs: state.l, manual: a.auto ? null : a.days, perDay: perDay(), algo: state.a }) : { days: [], dropped: [] };
   const days = Array.from({ length: Math.max(state.d, result.days.length) }, (_, i) => result.days[i] || { stops: [], end: 0, moveMin: 0 });
 
   // 머리 — 도시 · 일수 · 저장 · 더보기
@@ -739,9 +741,10 @@ function renderPlan(side, entering) {
   // 나누는 방법 — 자동일 때 넷 중 하나, 직접 배정이면 자동으로 돌아가는 단추
   if (places.length) {
     const ar = $('div', 'row regions algos');
-    if (a.auto) {
-      ar.appendChild($('span', 'muted', '나누기'));
+    if (a.auto || a.pool.length) {
+      ar.appendChild($('span', 'muted', a.auto ? '나누기' : '나누는 방법'));
       for (const [k, label] of Object.entries(ALGOS)) { const b = $('button', 'chip', label); b.type = 'button'; b.title = ALGO_HINT[k]; b.setAttribute('aria-pressed', (state.a || 'area') === k); b.onclick = () => setState({ a: k }); ar.appendChild(b); }
+      if (!a.auto) { const b = $('button', 'chip', '전부 자동으로 다시'); b.type = 'button'; b.title = '직접 정한 배정과 미정을 지우고 처음부터 자동으로 나눠요'; b.onclick = autoAgain; ar.appendChild(b); }
     } else {
       ar.appendChild($('span', 'muted', '직접 정한 배정이에요'));
       const b = $('button', 'chip', '자동으로 다시 나누기'); b.type = 'button'; b.onclick = autoAgain; ar.appendChild(b);
@@ -762,6 +765,13 @@ function renderPlan(side, entering) {
   if (pin) add.appendChild(renderPin());
   if (FEATURES.ai) renderAiBox(add);   // 서버 함수(plan-chat)를 배포한 뒤 config.js에서 켠다
   side.appendChild(add);
+
+  // 담으면 어디로 — 검색·체크로 담은 곳이 들어갈 자리. 기본은 미정이라 담는 동안 날이 멋대로 안 정해진다 (11-15 영철)
+  const tr = $('div', 'row regions addrow');
+  tr.appendChild($('span', 'muted', '담으면'));
+  tr.appendChild(dayPicker(days.length, addDay == null ? '' : String(Math.min(addDay, days.length - 1)), v => { addDay = v === '' ? null : Number(v); render(); }, '미정'));
+  tr.appendChild($('span', 'muted', addDay == null ? '— 날은 나중에 「날짜별로 나누기」로 한 번에' : `— 담는 곳은 ${addDay + 1}일차`));
+  side.appendChild(tr);
 
   // 담기 — 구역별(areas, 지도 테두리와 같은 색) 또는 1·2·3순위별 묶음. 행마다 체크, 고르면 꼭·체류·설명이 붙고, 끌어서 날에 놓는다 (11-02의 전체 목록 그대로)
   const pk = $('details', 'v2pickbox'); pk.open = pickOpen; pk.ontoggle = () => { pickOpen = pk.open; };
@@ -817,25 +827,54 @@ function renderPlan(side, entering) {
   applyFilter(pk);
   const sched = document.createDocumentFragment();   // 날짜별 노선 — 늘 담기 목록 아래. 고르면 노선이 위로 올라가던 것은 담기가 갑자기 밑으로 사라져 헷갈렸다(11-14 영철)
 
+  // 미정 — 날을 안 정하고 담은 곳이 모이는 칸. 쌓아 두었다가 「날짜별로 나누기」로 한 번에 나눈다 (11-15 영철)
+  if (a.pool.length) {
+    const box = $('section', 'v2pool');
+    const hd = $('header');
+    hd.innerHTML = `<b>미정</b><span>${a.pool.length}곳 — 아직 날을 안 정했어요</span>`;
+    const sp = $('button', 'btn sm primary', '날짜별로 나누기'); sp.type = 'button'; sp.title = '미정에 있는 곳만 지금 나누는 방법으로 날에 나눠 담아요 (이미 날에 넣은 곳은 그대로)';
+    sp.onclick = () => { const r = ops.spreadPool(state, city); if (!r) return; setState({ o: r.o }); toast(r.left.length ? `나눠 담았어요 — 시간이 모자란 ${r.left.length}곳은 미정에 남겨 두었어요` : '미정에 있던 곳을 날짜별로 나눠 담았어요', { undo: true }); };
+    hd.appendChild(sp); box.appendChild(hd);
+    const list = $('div', 'poollist');
+    for (const id of a.pool) {
+      const pl = byId.get(id); if (!pl) continue;
+      const row = $('div', 'row place'); row.draggable = true;
+      row.ondragstart = ev => { dragId = id; ev.dataTransfer.setData('text/place', id); ev.dataTransfer.effectAllowed = 'move'; };
+      row.ondragend = () => document.querySelectorAll('.line.over').forEach(x => x.classList.remove('over'));
+      { const g = $('span', 'grip', '⋮⋮'); g.title = '잡아 끌어 날에 놓아요'; row.appendChild(g); }
+      row.appendChild($('span', 'nm', `${esc(pl.name)}${pl.must ? ' <span class="star" title="꼭 가기">★</span>' : ''}`));
+      if (!pl.user) { const sel = $('select', 'quiet'); pl.opts.forEach((o, j) => { const op = $('option', null, `${o.label} · ${o.min}분`); op.value = j; op.selected = pl.opt === j; sel.appendChild(op); }); sel.onchange = () => setState({ p: { ...state.p, [pl.id]: Number(sel.value) } }); row.appendChild(sel); }
+      else row.appendChild($('span', 'muted', `${esc(pl.opts[0].min)}분`));
+      const mv = $('select', 'quiet mv'); mv.title = '어느 날로';
+      for (const [v, label] of [['', '날 고르기'], ...days.map((_, j) => [String(j), `${j + 1}일차로`])]) { const o = $('option', null, label); o.value = v; mv.appendChild(o); }
+      mv.onchange = () => { if (mv.value !== '') dropToDay(id, Number(mv.value)); };
+      const rm = $('button', 'ic rm', '빼기'); rm.type = 'button'; rm.title = '플랜에서 빼기';
+      rm.onclick = () => { if (pl.user) setState(removeUserPlace(state, Number(pl.id.slice(1)))); else setState(ops.togglePlace(state, city, pl.id)); toast(`${pl.name} — 뺐어요`, { undo: true }); };
+      row.append(mv, rm); list.appendChild(row);
+    }
+    box.appendChild(list);
+    sched.appendChild(box);
+  }
+
   // 노선 — 날마다 하나
   const lines = $('div', 'v2lines');
   // 지도에 보일 날 — 여행 페이지와 같은 알약: 전체 또는 하루
   const shown = days.map((_, i) => i).filter(i => !hidden.has(i)), sel = shown.length === 1 && days.length > 1 ? shown[0] : null;
   if (days.length > 1) {
-    const pick = d => { hidden.clear(); if (d !== null) activeDay = d; if (d !== null) days.forEach((_, i) => { if (i !== d) hidden.add(i); }); mapFitAsked = true; render(); };
+    const pick = d => { hidden.clear(); if (d !== null) days.forEach((_, i) => { if (i !== d) hidden.add(i); }); mapFitAsked = true; render(); };
     const chips = $('div', 'legpills');
     [null, ...days.keys()].forEach(d => { const b = $('button', 'btn sm' + (d === sel ? ' primary' : ''), d === null ? '전체' : `${d + 1}일차`); b.type = 'button'; b.onclick = () => pick(d); chips.appendChild(b); });
     sched.appendChild(chips);
   }
   days.forEach((day, i) => {
     const col = `var(${DAY_COLORS[i] || '--d1'})`;
-    const ln = $('section', 'line' + (i === activeDay && !a.auto ? ' active' : '') + ' edit'); ln.style.setProperty('--c', col);
+    const ln = $('section', 'line' + (i === addDay ? ' active' : '') + ' edit'); ln.style.setProperty('--c', col);
     const hd = $('header');
     const span = day.stops.length ? `${hm(day.stops[0].arrive)}–${hm(day.end)} · 이동 ${day.moveMin}분${day.over ? ' · <b class="warn">시간 초과</b>' : ''}` : '비어 있어요';
     hd.innerHTML = `<b>${i + 1}일차</b><span>${span}</span>`;
     if (sel !== null && i !== sel) ln.style.opacity = '.45';
     { const dc = $('details', 'daycfgbox'); dc.appendChild($('summary', null, '설정')); dc.appendChild(renderDayCfg(i)); dc.open = dayCfgOpen === i; dc.ontoggle = () => { if (dc.open) dayCfgOpen = i; else if (dayCfgOpen === i) dayCfgOpen = null; }; hd.appendChild(dc); }
-    if (days.length > 1) { const x = $('button', 'x', '×'); x.type = 'button'; x.title = '이 날 빼기 — 장소는 앞날로 옮겨요'; x.onclick = () => { const r = ops.removeDay(state, city, i, days.length); activeDay = Math.min(activeDay, r.o.length - 1); setState(r); }; hd.appendChild(x); }
+    if (days.length > 1) { const x = $('button', 'x', '×'); x.type = 'button'; x.title = '이 날 빼기 — 장소는 앞날로 옮겨요'; x.onclick = () => { const r = ops.removeDay(state, city, i, days.length); if (addDay != null) addDay = Math.min(addDay, r.o.length - 1); setState(r); }; hd.appendChild(x); }
     ln.appendChild(hd);
     ln.ondragover = ev => { ev.preventDefault(); ln.classList.add('over'); }; ln.ondragleave = () => ln.classList.remove('over');
     ln.ondrop = ev => { ev.preventDefault(); ln.classList.remove('over'); const id = ev.dataTransfer.getData('text/place') || dragId; if (id) dropToDay(id, i); };
@@ -909,27 +948,31 @@ function renderPlan(side, entering) {
       meta.append(star, rm, mv); body.appendChild(meta); li.appendChild(body); ol.appendChild(li);
     });
     ln.appendChild(ol);
-    const ad = $('button', 'addhere', i === activeDay && !a.auto ? '+ 여기에 추가 중 — 검색하거나 아래에서 고르세요' : '+ 이 날에 추가'); ad.type = 'button';
-    ad.onclick = () => { activeDay = i; setState({ o: makeManual() }); setTimeout(() => document.querySelector('.v2add .search input')?.focus(), 50); };
+    const ad = $('button', 'addhere', i === addDay ? '+ 여기에 추가 중 — 검색하거나 아래에서 고르세요' : '+ 이 날에 추가'); ad.type = 'button';
+    ad.onclick = () => { addDay = i; setState({ o: makeManual() }); setTimeout(() => document.querySelector('.v2add .search input')?.focus(), 50); };
     ln.appendChild(ad);
     lines.appendChild(ln);
   });
   if (state.d < 10) { const ad = $('button', 'addday', '+ 하루 추가'); ad.type = 'button'; ad.onclick = () => setState({ d: state.d + 1, o: state.o ? [...state.o.map(d => [...d]), []] : null }); lines.appendChild(ad); }
   if (a.auto && places.length) lines.appendChild($('p', 'muted', '지금은 자동으로 나눴어요. ⋮⋮를 잡아 끌면 같은 날 안에서 순서를 바꾸거나 다른 날로 옮길 수 있고, 🕓로 「이 시각부터」(노을·야경)를 정하면 그 시각에 맞춰 끼워요.'));
+  else if (places.length && !a.pool.length) lines.appendChild($('p', 'muted', '직접 정한 배정이에요. 새로 담는 곳은 「담으면」에서 고른 자리로 들어가요.'));
   // 비거나 두 시간이 안 되는 날이 있으면 — 장소가 일수에 비해 적다는 뜻
-  if (places.length && days.length > 1 && days.some(d => !d.stops.length || d.end - d.stops[0].arrive < 120)) lines.appendChild($('p', 'muted', '비거나 짧은 날이 있어요. 장소를 더 담거나 「균등」으로 나누거나, 날 머리의 ×로 하루를 빼면 알차져요.'));
+  if (a.pool.length && days.some(d => !d.stops.length)) lines.appendChild($('p', 'muted', `비어 있는 날이 있어요 — 위 미정 칸의 「날짜별로 나누기」를 누르면 미정 ${a.pool.length}곳을 날에 나눠 담아요.`));
+  else if (places.length && days.length > 1 && days.some(d => !d.stops.length || d.end - d.stops[0].arrive < 120)) lines.appendChild($('p', 'muted', '비거나 짧은 날이 있어요. 장소를 더 담거나 「균등」으로 나누거나, 날 머리의 ×로 하루를 빼면 알차져요.'));
   if (result.dropped?.length) lines.appendChild($('p', 'warnline', `시간이 모자라 뺀 곳: ${result.dropped.map(x => esc(x.place.name)).join(', ')} — ☆를 ★로 바꾸면 꼭 넣어요.`));
   sched.appendChild(lines);
   side.appendChild(sched);
-  mountPlanBar(places.length ? `${days.length}일 · ${places.length}곳` : null);
+  mountPlanBar(places.length ? `${days.length}일 · ${places.length}곳${a.pool.length ? ` · 미정 ${a.pool.length}` : ''}` : null);
   mountLegend(places.length && days.length > 1 ? days.map((d, i) => ({ i, n: d.stops.length, off: hidden.has(i) })) : null);
 
   // 추천 — 접어 둔다 (비었을 땐 펼침)
 
   // 지도 — 노선색 선 + 역 번호·이름표, 안 고른 곳은 흐린 점(누르면 추가)
-  const chosen = new Set(places.map(p => p.id));
+  const chosen = new Set(places.map(p => p.id)), poolSet = new Set(a.pool);
   if (city.areas) drawAreas(places.length ? 0.3 : 0.55);   // 어디가 어디인지 — 구역 테두리와 이름, 고른 뒤엔 흐리게 (고칠 것 11-08)
   for (const pl of city.places) if (!chosen.has(pl.id)) map.html('places', pl, `<div class="mk${pl.weight === 1 ? ' w1' : ''}"><i></i>${pl.weight === 1 ? `<span>${esc(pl.name)}</span>` : ''}</div>`, { title: pl.name + ' — 눌러서 추가', onClick: () => togglePlace(pl.id) });
+  // 미정 — 담았지만 아직 날이 없는 곳. 노선에 안 들어가 지도에서 사라지면 어디 있는지 가늠이 안 된다
+  for (const pl of places) if (poolSet.has(pl.id)) map.html('places', pl, `<div class="mk pool${pl.weight === 1 ? ' w1' : ''}"><i></i>${pl.weight === 1 ? `<span>${esc(pl.name)}</span>` : ''}</div>`, { title: pl.name + ' — 미정' + (addDay == null ? ' (「담으면」에서 날을 고르면 눌러서 보내요)' : ` (눌러서 ${addDay + 1}일차로)`), onClick: () => { if (addDay == null) toast(`${pl.name} — 미정이에요. 위 「담으면」에서 날을 고르면 눌러서 보낼 수 있어요`); else dropToDay(pl.id, addDay); } });
   const bounds = [[start.lat, start.lng]];
   days.forEach((day, i) => {
     if (!day.stops.length || hidden.has(i)) return;
@@ -956,11 +999,11 @@ function renderPin() {
   card.appendChild($('div', null, `<b>지도에서 찍은 자리</b> <span class="muted">${pin.lat.toFixed(4)}, ${pin.lng.toFixed(4)}</span>`));
   const r = $('div', 'row');
   const nm = $('input', 'text'); nm.type = 'text'; nm.placeholder = '이 자리 이름 (예: 숙소 근처 카페)'; nm.maxLength = 40;
-  let dayVal = String(Math.min(activeDay, a.days.length - 1));
-  const daySel = dayPicker(a.days.length, dayVal, v => { dayVal = v; });
+  let dayVal = addDay == null ? '' : String(Math.min(addDay, a.days.length - 1));
+  const daySel = dayPicker(a.days.length, dayVal, v => { dayVal = v; }, '미정');
   const useSel = $('select', 'quiet'); useSel.title = '용도'; for (const [v, l, m] of USES) { const o = $('option', null, `${l} · ${m}분`); o.value = v; useSel.appendChild(o); }
   const add = $('button', 'btn sm primary', '담기'); add.type = 'button'; const no = $('button', 'btn sm', '취소'); no.type = 'button';
-  const go = () => { const name = nm.value.trim().replace(/[~|]/g, ' '); if (!name) { nm.focus(); return; } const min = USES.find(x => x[0] === useSel.value)[2]; const at = pin; pin = null; addUserPlace({ name, lat: at.lat, lng: at.lng, min }, Number(dayVal)); };
+  const go = () => { const name = nm.value.trim().replace(/[~|]/g, ' '); if (!name) { nm.focus(); return; } const min = USES.find(x => x[0] === useSel.value)[2]; const at = pin; pin = null; addUserPlace({ name, lat: at.lat, lng: at.lng, min }, dayVal === '' ? null : Number(dayVal)); };
   add.onclick = go; no.onclick = () => { pin = null; render(); }; nm.onkeydown = e => { if (e.key === 'Enter') go(); if (e.key === 'Escape') { pin = null; render(); } };
   r.append(nm, daySel, useSel, add, no); card.appendChild(r);
   card.appendChild($('p', 'muted', '다른 자리를 찍으면 핀이 옮겨 가요.'));
@@ -1012,25 +1055,35 @@ function renderSearch() {
       const chosen = pl.id in state.p;
       card.appendChild($('div', null, `<b>${esc(pl.name)}</b> <span class="muted">담기 목록에 있는 곳${chosen ? ' · 이미 담았어요' : ''}</span>`));
       const r = $('div', 'row');
-      let dayVal = String(chosen ? Math.max(0, dayOf(pl.id)) : Math.min(activeDay, a.days.length - 1));
-      const daySel = dayPicker(a.days.length, dayVal, v => { dayVal = v; });
-      const add = $('button', 'btn sm primary', chosen ? '이 날로 옮기기' : '담기'); add.type = 'button';
-      add.onclick = () => { results = null; query = ''; const from = dayOf(pl.id), to = Number(dayVal), r2 = ops.dropToDay(state, city, pl.id, to); if (!r2) return; activeDay = to; setState(r2); if (from < 0) toast(`${pl.name} → ${to + 1}일차`, { undo: true }); else movedToast(pl.id, from, to); };
+      const cur = dayOf(pl.id);
+      let dayVal = chosen ? (cur < 0 ? '' : String(cur)) : (addDay == null ? '' : String(Math.min(addDay, a.days.length - 1)));
+      const daySel = dayPicker(a.days.length, dayVal, v => { dayVal = v; }, '미정');
+      const add = $('button', 'btn sm primary', chosen ? '이 자리로 옮기기' : '담기'); add.type = 'button';
+      add.onclick = () => {
+        results = null; query = '';
+        const from = dayOf(pl.id), to = dayVal === '' ? null : Number(dayVal);
+        const r2 = to == null ? ops.toPool(state, city, pl.id) : ops.dropToDay(state, city, pl.id, to); if (!r2) return;
+        setState(r2);
+        if (to == null) toast(from < 0 ? `${pl.name} → 미정` : `${pl.name} — ${from + 1}일차에서 빼 미정으로`, { undo: true });
+        else if (from < 0) toast(`${pl.name} → ${to + 1}일차`, { undo: true });
+        else movedToast(pl.id, from, to);
+      };
       r.append(daySel, add); card.appendChild(r); p.appendChild(card);
     }
     for (const c of remote) {
       const card = $('div', 'result');
       card.appendChild($('div', null, `<b>${esc(c.name)}</b> <span class="muted">${esc(c.detail)}</span>`));
       const r = $('div', 'row');
-      let dayVal = String(Math.min(activeDay, a.days.length - 1));   // 항상 어느 날인가를 고른다
-      const daySel = dayPicker(a.days.length, dayVal, v => { dayVal = v; });
+      let dayVal = addDay == null ? '' : String(Math.min(addDay, a.days.length - 1));   // 안 고르면 미정
+      const daySel = dayPicker(a.days.length, dayVal, v => { dayVal = v; }, '미정');
       const useSel = $('select', 'quiet'); useSel.title = '용도';
       const isStation = /역|station|駅|정류장|bus stop|terminal|공항|airport/i.test(c.name + ' ' + c.type);
       for (const [v, l, m] of USES) { const o = $('option', null, `${l} · ${m}분`); o.value = v; o.selected = isStation ? v === 'via' : v === 'see'; useSel.appendChild(o); }
       const add = $('button', 'btn sm primary', '담기'); add.type = 'button';
-      add.onclick = () => { const min = USES.find(x => x[0] === useSel.value)[2]; results = null; query = ''; addUserPlace({ name: c.name.slice(0, 40), lat: c.lat, lng: c.lng, min }, Number(dayVal)); };
+      add.onclick = () => { const min = USES.find(x => x[0] === useSel.value)[2]; results = null; query = ''; addUserPlace({ name: c.name.slice(0, 40), lat: c.lat, lng: c.lng, min }, dayVal === '' ? null : Number(dayVal)); };
       const asStart = $('button', 'btn sm', '출발점으로'); asStart.type = 'button'; asStart.title = '숙소·역처럼 하루를 시작하는 곳이면';
-      asStart.onclick = () => { results = null; query = ''; setDay(Number(dayVal), { s: { lat: c.lat, lng: c.lng } }); };
+      asStart.title = '숙소·역처럼 하루를 시작하는 곳이면 (고른 날 — 미정이면 1일차)';
+      asStart.onclick = () => { results = null; query = ''; setDay(dayVal === '' ? 0 : Number(dayVal), { s: { lat: c.lat, lng: c.lng } }); };
       r.append(daySel, useSel, add, asStart); card.appendChild(r); p.appendChild(card);
       map.circle('places', c, { radius: 7, color: '#22201c', weight: 2, fillColor: '#fff', dashed: true, title: c.name + ' (검색 결과)' });
     }

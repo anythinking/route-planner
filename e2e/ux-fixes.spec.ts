@@ -72,6 +72,37 @@ test('검색 단추 — 바깥 지도가 못 찾아도 담기 목록에 있는 �
   const card = page.locator('.result.local'); await expect(card).toHaveCount(1); await expect(card).toContainText('마젤란 십자가');
   await expect(page.getByText('이 도시 안에서 못 찾았어요')).toHaveCount(0);
   await card.getByRole('button', { name: '담기' }).click();
+  await expect(page.locator('.v2pool')).toContainText('마젤란 십자가');   // 날을 안 고르면 미정으로 (11-15)
+  await page.locator('.v2pool .row.place', { hasText: '마젤란 십자가' }).locator('select.mv').selectOption('0');
   await expect(page.locator('section.line').first()).toContainText('마젤란 십자가');
+});
+
+// 11-15 영철: 담을 때마다 1·2일차로 멋대로 흩어져 나중에 다시 찾아 옮겨야 했다 → 미정에 쌓아 두고 한 번에 나눈다
+test('담으면 미정으로 모이고, 「날짜별로 나누기」로 한 번에 날에 들어간다 (c-1)', async ({ page }) => {
+  await fresh(page); await go(page, 'tab=plan&c=london&d=2'); await ready(page);
+  await expect(page.locator('.addrow')).toContainText('담으면');
+  for (const nm of ['세인트폴', '버킹엄 궁전', '영국 박물관']) await page.locator('.v2pickbox .row.place', { hasText: nm }).locator('input[type=checkbox]').check();
+  const pool = page.locator('.v2pool');
+  await expect(pool.locator('.row.place')).toHaveCount(3);
+  await expect(page.locator('section.line li.stn')).toHaveCount(0);   // 아직 어느 날에도 안 들어갔다
+  await pool.getByRole('button', { name: '날짜별로 나누기' }).click();
+  await expect(page.locator('.v2pool')).toHaveCount(0);
+  await expect(page.locator('section.line li.stn')).toHaveCount(3);
+});
+
+test('「담으면」에서 2일차를 고르면 체크한 곳이 바로 2일차로 들어간다 (c-1)', async ({ page }) => {
+  await fresh(page); await go(page, 'tab=plan&c=london&d=2'); await ready(page);
+  await page.locator('.addrow').getByRole('button', { name: '2일차' }).click();
+  await page.locator('.v2pickbox .row.place', { hasText: '영국 박물관' }).locator('input[type=checkbox]').check();
+  await expect(page.locator('.v2pool')).toHaveCount(0);
+  await expect(page.locator('section.line').nth(1)).toContainText('영국 박물관');
+});
+
+test('이미 나뉜 플랜에 하나 더 담아도 먼저 정한 날들은 그대로다 (c-1)', async ({ page }) => {
+  await fresh(page); await go(page, 'tab=plan&c=london&d=2&p=stpaul:0,borough:0,tower:0&o=stpaul,borough|tower'); await ready(page);
+  await page.locator('.v2pickbox .row.place', { hasText: '영국 박물관' }).locator('input[type=checkbox]').check();
+  await expect(page.locator('.v2pool')).toContainText('영국 박물관');
+  await expect(page.locator('section.line').first()).toContainText('세인트폴');
+  await expect(page.locator('section.line').nth(1)).toContainText('런던탑');
 });
 
