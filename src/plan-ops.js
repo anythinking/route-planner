@@ -34,9 +34,9 @@ export function makeManual(st, city) {
 // 고르기·빼기 — 빼면 꼭 가기·고정 시각·배정에서도 빠진다.
 // 담을 때 day 가 숫자면 그날로, 없으면 미정으로 둔다(미정이 생기려면 직접 모드여야 해서 지금 배정을 굳힌다)
 export function togglePlace(st, city, id, { day = null } = {}) {
-  const p = { ...st.p }, m = st.m.filter(x => x !== id);
+  const p = { ...st.p }, m = st.m.filter(x => x !== id), k = (st.k || []).filter(x => x !== id);
   const at = { ...st.at }; delete at[id];
-  if (id in p) { delete p[id]; return { p, m, o: st.o ? st.o.map(d => d.filter(x => x !== id)) : null, at }; }
+  if (id in p) { delete p[id]; return { p, m, k, o: st.o ? st.o.map(d => d.filter(x => x !== id)) : null, at }; }
   const pl = city.places.find(x => x.id === id); if (!pl) return { p: st.p, m: st.m, o: st.o, at: st.at };
   p[id] = pl.default;
   const o = makeManual(st, city).map(d => d.filter(x => x !== id));

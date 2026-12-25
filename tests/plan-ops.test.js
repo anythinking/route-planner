@@ -81,8 +81,8 @@ test('spreadPool — 날이 다 비어 있으면 자동 나누기와 같은 결�
 });
 
 test('togglePlace — 빼면 꼭·고정 시각·배정에서도 같이 빠진다', () => {
-  const p = togglePlace(st({ p: { stpaul: 0, bm: 0 }, m: ['bm', 'stpaul'], at: { bm: 1200 }, o: [['stpaul', 'bm']] }), CITY, 'bm');
-  assert.deepEqual(p, { p: { stpaul: 0 }, m: ['stpaul'], o: [['stpaul']], at: {} });
+  const p = togglePlace(st({ p: { stpaul: 0, bm: 0 }, m: ['bm', 'stpaul'], k: ['bm', 'stpaul'], at: { bm: 1200 }, o: [['stpaul', 'bm']] }), CITY, 'bm');
+  assert.deepEqual(p, { p: { stpaul: 0 }, m: ['stpaul'], k: ['stpaul'], o: [['stpaul']], at: {} });
 });
 
 test('moveTo — 기준 역 앞·뒤에 끼우고, 안 고른 곳이면 고르면서', () => {

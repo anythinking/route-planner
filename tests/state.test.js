@@ -11,9 +11,17 @@ const CITY = { city: 'london', name: '런던', center: [51.507, -0.128], places:
 
 test('encode→decode 왕복', () => {
   const st = { ...DEFAULTS, c: 'paris', d: 4, t: 600, e: 1200, s: { lat: 48.8506, lng: 2.2866 },
-    p: { stpaul: 1, borough: 0 }, m: ['borough'], u: [{ name: '이코이', lat: 51.512, lng: -0.113, min: 180 }] };
+    p: { stpaul: 1, borough: 0 }, m: ['borough'], k: ['stpaul'], f: 1, u: [{ name: '이코이', lat: 51.512, lng: -0.113, min: 180 }] };
   const back = decode('#' + encode(st));
   assert.deepEqual(back, st);
+});
+
+test('확정(k)은 담긴 것만 남고, f는 1만 켜진다', () => {
+  const st = decode('#c=london&p=stpaul:0&k=stpaul,borough&f=2');
+  assert.deepEqual(st.k, ['stpaul']);
+  assert.equal(st.f, 0);
+  assert.equal(decode('#c=london&p=stpaul:0&f=1').f, 1);
+  assert.deepEqual(decode('#c=london').k, []);
 });
 
 test('빈 해시·깨진 해시는 기본값', () => {

@@ -433,7 +433,7 @@ let renderSeq = 0;              // 겹쳐 시작된 렌더 중 마지막 것만 
 async function render() {
   const seq = ++renderSeq;
   if (playTimer) { clearInterval(playTimer); playTimer = null; }
-  if (!Object.hasOwn(CITIES, state.c)) { state = { ...state, c: DEFAULTS.c, p: {}, m: [], u: [], s: null }; history.replaceState(null, '', '#' + encode(state)); }
+  if (!Object.hasOwn(CITIES, state.c)) { state = { ...state, c: DEFAULTS.c, p: {}, m: [], k: [], u: [], s: null }; history.replaceState(null, '', '#' + encode(state)); }
   const side = document.getElementById('side');
   if (lastStep === 0 && !authLanding && !/[#&]tab=/.test(location.hash) && !state.pr && !Object.keys(state.p).length && !state.u.length) {   // 빈손으로 오면 홈
     state = { ...state, tab: 'home' }; history.replaceState(null, '', '#' + encode(state));
@@ -687,8 +687,13 @@ function renderPlan(side, entering) {
   const byId = new Map(places.map(p => [p.id, p]));
   const a = assignment();
   const start = state.s || { lat: city.center[0], lng: city.center[1] };
-  const onRoute = a.auto ? places : places.filter(p => a.days.some(d => d.includes(p.id)));   // 미정은 노선에서 빼고 센다
-  const result = onRoute.length ? plan(onRoute, { days: state.d, start, dayStart: state.t, dayEnd: state.e, pref: state.v, legs: state.l, manual: a.auto ? null : a.days, perDay: perDay(), algo: state.a }) : { days: [], dropped: [] };
+  const fixedN = places.filter(p => p.fixed && !p.user).length, candN = places.filter(p => !p.fixed).length;
+  const only = !!state.f && fixedN > 0;   // 확정만 보기 — 후보는 노선·시간·지도에서 빠지고 담기 목록에만 남는다
+  const vis = only ? places.filter(p => p.fixed) : places;
+  const onRoute = a.auto ? vis : vis.filter(p => a.days.some(d => d.includes(p.id)));   // 미정은 노선에서 빼고 센다
+  const manual = a.auto ? null : only ? a.days.map(d => d.filter(id => vis.some(p => p.id === id))) : a.days;
+  const result = onRoute.length ? plan(onRoute, { days: state.d, start, dayStart: state.t, dayEnd: state.e, pref: state.v, legs: state.l, manual, perDay: perDay(), algo: state.a }) : { days: [], dropped: [] };
+  const setFixed = (id, on) => setState({ k: on ? [...(state.k || []), id] : (state.k || []).filter(x => x !== id) });
   const days = Array.from({ length: Math.max(state.d, result.days.length) }, (_, i) => result.days[i] || { stops: [], end: 0, moveMin: 0 });
 
   // 머리 — 도시 · 일수 · 저장 · 더보기
@@ -701,7 +706,7 @@ function renderPlan(side, entering) {
     side.appendChild(lp);
   }
   const ttl = $('div', 'v2title');
-  ttl.innerHTML = `<h2>${esc(city.name)}</h2><span>${state.d}일 · ${places.length}곳</span>`;
+  ttl.innerHTML = `<h2>${esc(city.name)}</h2><span>${state.d}일 · ${places.length}곳${state.k?.length ? ` · 확정 ${fixedN}${candN ? ` · 후보 ${candN}` : ''}` : ''}</span>`;
   head.appendChild(ttl);
   const un = $('button', 'btn sm', '↶ 되돌리기'); un.type = 'button'; un.title = '방금 한 것 되돌리기 (⌘Z)'; un.disabled = !undoStack.length; un.onclick = undo;
   head.appendChild(un);
@@ -722,7 +727,7 @@ function renderPlan(side, entering) {
   const autoAgain = () => { setState({ o: null }); toast('직접 정한 배정을 지우고 자동으로 다시 나눴어요', { undo: true }); };
   if (!a.auto) mi('자동으로 다시 나누기', autoAgain);
   mi('도시 바꾸기', () => setState({ tab: 'home' }));
-  mi('플랜 비우기', () => { if (places.length && !confirm('고른 장소와 날짜 배정을 모두 지울까요? 「↶ 되돌리기」로 다시 살릴 수 있어요.')) return; setState({ p: {}, m: [], u: [], o: null, l: {}, ds: null, at: {} }); });
+  mi('플랜 비우기', () => { if (places.length && !confirm('고른 장소와 날짜 배정을 모두 지울까요? 「↶ 되돌리기」로 다시 살릴 수 있어요.')) return; setState({ p: {}, m: [], k: [], f: 0, u: [], o: null, l: {}, ds: null, at: {} }); });
   const set = $('div', 'v2set'); renderSettings(set); menu.appendChild(set);
   more.appendChild(menu);
   head.append(sv, more);
@@ -737,6 +742,16 @@ function renderPlan(side, entering) {
     ok.onclick = go; inp.onkeydown = e => { if (e.key === 'Enter') go(); if (e.key === 'Escape') { askSave = false; render(); } }; no.onclick = () => { askSave = false; render(); };
     r.append(inp, ok, no, msg); box.appendChild(r); side.appendChild(box);
     setTimeout(() => { inp.focus(); inp.select(); }, 30);
+  }
+  // 보기 — 후보까지 전부 / 확정만. 확정이 하나도 없으면 전환할 게 없다
+  if (places.length && state.k?.length) {
+    const vr = $('div', 'row regions fixview');
+    vr.appendChild($('span', 'muted', '보기'));
+    for (const [f, label, hint] of [[0, `전부 ${places.length}`, '후보까지 다 노선에 넣어요'], [1, `확정만 ${fixedN}`, '확정한 곳만 노선·시간·지도에 넣고, 후보는 담기 목록에 흐리게 남아요']]) {
+      const b = $('button', 'chip', label); b.type = 'button'; b.title = hint; b.setAttribute('aria-pressed', (state.f ? 1 : 0) === f); b.onclick = () => setState({ f }); vr.appendChild(b);
+    }
+    if (only && candN) vr.appendChild($('span', 'muted', `후보 ${candN}곳은 빠져 있어요`));
+    side.appendChild(vr);
   }
   // 나누는 방법 — 자동일 때 넷 중 하나, 직접 배정이면 자동으로 돌아가는 단추
   if (places.length) {
@@ -788,10 +803,14 @@ function renderPlan(side, entering) {
     if (chosen) {
       const mustBtn = $('button', 'btn sm' + (must ? ' primary' : ''), '꼭'); mustBtn.type = 'button'; mustBtn.title = must ? '꼭 가기 해제' : '꼭 가기 — 시간이 모자라도 안 빠져요';
       mustBtn.onclick = () => setState({ m: must ? state.m.filter(x => x !== pl.id) : [...state.m, pl.id] });
+      const fixed = (state.k || []).includes(pl.id);
+      const fixBtn = $('button', 'btn sm fix' + (fixed ? ' primary' : ''), fixed ? '확정' : '후보'); fixBtn.type = 'button'; fixBtn.title = fixed ? '확정 해제 — 다시 후보로' : '확정 — 「확정만」 보기에서 노선에 남아요';
+      fixBtn.onclick = () => setFixed(pl.id, !fixed);
+      if (only && !fixed) row.classList.add('cand');
       const sel = $('select', 'quiet');
       pl.opts.forEach((o, i) => { const op = $('option', null, `${o.label} · ${o.min}분`); op.value = i; op.selected = state.p[pl.id] === i; sel.appendChild(op); });
       sel.onchange = () => setState({ p: { ...state.p, [pl.id]: Number(sel.value) } });
-      row.append(mustBtn, sel);
+      row.append(mustBtn, fixBtn, sel);
     } else { const d = pl.opts[pl.default]; if (d) row.appendChild($('span', 'muted dw', `${esc(d.label)} · ${d.min}분`)); }
     into.appendChild(row);
     if (chosen && pl.note) {   // 설명은 접어 둔다 — 고를 때마다 4~5줄씩 펼쳐져 노선이 화면 밖으로 밀렸다
@@ -913,11 +932,12 @@ function renderPlan(side, entering) {
       li.innerHTML = `<time>${hm(st2.arrive)}${st2.wait ? `<small title="${hm(st2.arrive - st2.wait)}에 닿아 기다려요">대기 ${st2.wait >= 60 ? `${Math.floor(st2.wait / 60)}시간${st2.wait % 60 ? ' ' + st2.wait % 60 + '분' : ''}` : st2.wait + '분'}</small>` : ''}${st2.late ? `<small class="warn" title="그 시각보다 ${st2.late}분 늦게 닿아요">${st2.late}분 늦음</small>` : ''}</time><i class="dot"></i>`;
       { const g = $('span', 'grip', '⋮⋮'); g.title = '잡아 끌어 순서나 날을 바꿔요'; li.appendChild(g); }
       const body = $('div', 'body');
-      body.appendChild($('div', 'nm', `${esc(pl.name)}${pl.must ? ' <span class="star" title="꼭 가기">★</span>' : ''}${who ? ` <span class="who">${esc(who)}</span>` : ''}`));
+      body.appendChild($('div', 'nm', `${esc(pl.name)}${pl.must ? ' <span class="star" title="꼭 가기">★</span>' : ''}${state.k?.length && !pl.fixed ? ' <span class="cand" title="아직 후보 — 「확정」을 누르면 확정만 보기에 남아요">후보</span>' : ''}${who ? ` <span class="who">${esc(who)}</span>` : ''}`));
       const meta = $('div', 'meta');
       if (!pl.user) { const sel = $('select', 'quiet'); pl.opts.forEach((o, j) => { const op = $('option', null, `${o.label} · ${o.min}분`); op.value = j; op.selected = pl.opt === j; sel.appendChild(op); }); sel.onchange = () => setState({ p: { ...state.p, [pl.id]: Number(sel.value) } }); meta.appendChild(sel); }
       else meta.appendChild($('span', null, `${esc(pl.opts[0].min)}분`));
       const star = $('button', 'ic', pl.must ? '★' : '☆'); star.type = 'button'; star.title = pl.must ? '꼭 가기 해제' : '꼭 가기 — 시간이 모자라도 안 빠져요'; if (!pl.user) star.onclick = () => setState({ m: pl.must ? state.m.filter(x => x !== pl.id) : [...state.m, pl.id] });
+      const fx = $('button', 'ic fix' + (pl.fixed ? ' on' : ''), pl.fixed ? '확정' : '확정?'); fx.type = 'button'; fx.title = pl.fixed ? '확정 해제 — 다시 후보로' : '확정 — 후보에서 정한 곳으로'; if (!pl.user) fx.onclick = () => setFixed(pl.id, !pl.fixed);
       const rm = $('button', 'ic rm', '빼기'); rm.type = 'button'; rm.title = '이 날 일정에서 빼기'; rm.onclick = () => { pl.user ? setState(removeUserPlace(state, Number(pl.id.slice(1)))) : togglePlace(pl.id); toast(`${pl.name} — 뺐어요`, { undo: true }); };
       // 이 시각부터 — 노을·야경처럼 시간대가 있는 곳. 정하면 자동 순서도 그 시각에 맞춰 끼운다
       const atv = state.at?.[pl.id];
@@ -945,7 +965,7 @@ function renderPlan(side, entering) {
         else if (v === 'down') moveTo(pl.id, i, day.stops[k + 1].place.id, false);
         else dropToDay(pl.id, Number(v.slice(1)));
       };
-      meta.append(star, rm, mv); body.appendChild(meta); li.appendChild(body); ol.appendChild(li);
+      meta.append(star, fx, rm, mv); body.appendChild(meta); li.appendChild(body); ol.appendChild(li);
     });
     ln.appendChild(ol);
     const ad = $('button', 'addhere', i === addDay ? '+ 여기에 추가 중 — 검색하거나 아래에서 고르세요' : '+ 이 날에 추가'); ad.type = 'button';

@@ -1,6 +1,7 @@
 // URL 해시 ↔ 상태. 저장소 없음: 링크가 곧 저장.
 // v: 기본 이동수단(transit|taxi) · l: 구간 덮어쓰기 {'from>to': 'walk'|'metro'|'taxi'|분} · o: 직접 정한 날짜·순서 [[id,...],...] | null
-export const DEFAULTS = { c: 'london', d: 3, t: 570, e: 1140, s: null, p: {}, m: [], u: [], v: 'transit', l: {}, o: null, tab: 'plan', pr: null, dt: null, ds: null, lg: 0, a: 'area', at: {} };
+// k: 확정한 장소 id — 담긴 것은 후보, 확정은 그중 정한 것 · f: 1이면 확정만 노선·시간·지도에 넣는다(후보는 목록에만). m(꼭 가기)은 우선순위라 따로 둔다
+export const DEFAULTS = { c: 'london', d: 3, t: 570, e: 1140, s: null, p: {}, m: [], u: [], v: 'transit', l: {}, o: null, tab: 'plan', pr: null, dt: null, ds: null, lg: 0, a: 'area', at: {}, k: [], f: 0 };
 // a: 자동으로 나누는 방법 — area(지역별) · route(한붓그리기) · even(균등) · priority(순위 우선). 직접 배정(o)이 있으면 안 쓴다
 export const ALGO_KEYS = ['area', 'route', 'even', 'priority'];
 // 여행(project.hash)은 도시 구간(플랜 해시) 여러 개를 줄바꿈으로 잇는다 — 런던→파리 같은 여행
@@ -18,6 +19,8 @@ export function encode(st) {
   const ids = Object.keys(st.p).sort();
   if (ids.length) q.set('p', ids.map(id => `${id}:${st.p[id]}`).join(','));
   if (st.m.length) q.set('m', [...st.m].sort().join(','));
+  if (st.k?.length) q.set('k', [...st.k].sort().join(','));
+  if (st.f) q.set('f', '1');
   const atk = Object.keys(st.at || {}).sort();
   if (atk.length) q.set('at', atk.map(id => `${id}:${st.at[id]}`).join(','));
   if (st.u.length) q.set('u', st.u.map(x => [x.name, x.lat.toFixed(5), x.lng.toFixed(5), x.min].join('~')).join('|'));
@@ -58,6 +61,8 @@ export function decode(hash) {
       st.p[id] = Math.max(0, parseInt(o) || 0);
   }
   st.m = (q.get('m') || '').split(',').filter(id => Object.hasOwn(st.p, id));
+  st.k = (q.get('k') || '').split(',').filter(id => Object.hasOwn(st.p, id));
+  st.f = q.get('f') === '1' ? 1 : 0;
   for (const tok of (q.get('at') || '').split(',').filter(Boolean)) {   // 이 시각부터 — 분(0~1439)
     const [id, v] = tok.split(':'); const n = parseInt(v);
     if (ID.test(id) && !(id in Object.prototype) && Number.isInteger(n) && n >= 0 && n < 1440) st.at[id] = n;
@@ -115,11 +120,11 @@ export function resolvePlaces(st, city) {
   for (const place of [...city.places].sort((a, b) => a.id < b.id ? -1 : 1)) {
     if (!Object.hasOwn(st.p, place.id)) continue;
     const opt = Math.min(st.p[place.id], place.opts.length - 1);
-    out.push({ ...place, opt, must: st.m.includes(place.id), at: st.at?.[place.id] });
+    out.push({ ...place, opt, must: st.m.includes(place.id), fixed: (st.k || []).includes(place.id), at: st.at?.[place.id] });
   }
   st.u.forEach((u, i) => out.push({
     id: `u${i}`, name: u.name, lat: u.lat, lng: u.lng, weight: 1,
-    opts: [{ label: '머물기', min: u.min }], opt: 0, must: true, user: true, at: st.at?.[`u${i}`],
+    opts: [{ label: '머물기', min: u.min }], opt: 0, must: true, fixed: true, user: true, at: st.at?.[`u${i}`],
   }));
   return out;
 }
@@ -127,7 +132,7 @@ export function resolvePlaces(st, city) {
 // 새 플랜 — 도시만 정해진 빈 상태. 계정의 기본 설정(하루 시간·이동수단)으로 시작하고, 도시가 정한 이동수단(세부 = 택시)이 있으면 그쪽이 이긴다
 export function freshPlan(cityId, { prefs = {}, cityPref } = {}) {
   const p = prefs || {};
-  return { c: cityId, d: DEFAULTS.d, t: p.t ?? DEFAULTS.t, e: p.e ?? DEFAULTS.e, v: cityPref || p.v || DEFAULTS.v, s: null, p: {}, m: [], u: [], l: {}, o: null, ds: null, at: {}, dt: null, lg: 0, a: DEFAULTS.a, pr: null, tab: 'plan' };
+  return { c: cityId, d: DEFAULTS.d, t: p.t ?? DEFAULTS.t, e: p.e ?? DEFAULTS.e, v: cityPref || p.v || DEFAULTS.v, s: null, p: {}, m: [], u: [], l: {}, o: null, ds: null, at: {}, dt: null, lg: 0, a: DEFAULTS.a, pr: null, tab: 'plan', k: [], f: 0 };
 }
 
 // 내 장소 i번을 뺀다 — id가 순번(u0, u1…)이라 뒤 번호를 하나씩 당기고, 고정 시각(at)·구간 설정(l)·직접 배정(o)도 같이 옮긴다
