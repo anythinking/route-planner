@@ -27,7 +27,8 @@ test('홈·플랜(지도, 3D, ☀)·검색·가이드·내 여행을 도는 동�
   await expect(page.locator('#btn3d')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('#btnsun').click();
   await expect(page.locator('#sunbox')).toContainText('해와 그림자');
-  await page.getByPlaceholder('장소 검색 (예: 마젤란, Ayala)').fill('빅벤');
+  await page.locator('.v2tabs .tab', { hasText: '담기' }).click();   // 검색은 담기 탭에 (12-25)
+  await page.getByPlaceholder('장소 검색').fill('빅벤');
   await page.getByRole('button', { name: '장소 검색' }).click();
   await expect(page.locator('.result').first()).toContainText('빅벤');
   expect(await violations()).toEqual([]);

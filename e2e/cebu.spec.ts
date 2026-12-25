@@ -36,9 +36,10 @@ test('세부: 빈 플랜을 열면 지도가 섬 전체가 아니라 세부시�
   await expect(page.locator('.v2zone')).toHaveCount(4);
   await expect(page.locator('.v2zone .place input:checked')).toHaveCount(1);
   await expect(page.locator('.v2zone .place', { hasText: '마젤란 십자가' }).locator('select')).toBeVisible();
+  await page.locator('.v2tabs .tab', { hasText: '전부' }).click();   // 일정은 전부 탭에 (12-25)
   await expect(page.locator('.v2lines .addday')).toHaveText('+ 하루 추가');
   await expect(page.locator('.line .addhere').first()).toBeVisible();   // 수정 모드가 기본
-  await expect(page.locator('.startrow')).toContainText('출발점(숙소)');
+  await expect(page.locator('details.settings summary')).toContainText('출발');
   const labels = await page.locator('#map .mk span').allTextContents();
   expect(labels.some(t => t.includes('톱스') || t.includes('마젤란') || t.includes('슈라인'))).toBeTruthy();
   const oslob = page.locator('#map .mk span', { hasText: '오슬롭' });

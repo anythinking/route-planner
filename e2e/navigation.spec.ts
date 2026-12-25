@@ -113,6 +113,7 @@ test.describe('플랜 — 고치기와 나누는 방법', () => {
     await expect(page.locator('#who .btn.edit')).toHaveCount(0);
     await expect(page.locator('.line select').first()).toBeVisible();
     await expect(page.locator('.line .addhere').first()).toBeVisible();
+    await page.locator('details.settings summary').click();   // 나누기는 설정 줄 안에 (12-25)
     await page.getByRole('button', { name: '한붓그리기' }).click();
     expect(await hash(page)).toContain('a=route');
     await expect(page.getByRole('button', { name: '한붓그리기' })).toHaveAttribute('aria-pressed', 'true');

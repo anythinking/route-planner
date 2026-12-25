@@ -169,7 +169,7 @@ const NAV_KEYS = ['tab', 'pr', 'c'];
 export function setState(patch) {
   if ('pr' in patch && patch.pr && patch.pr !== state.pr && curUser && curUser.prefs?.lastPr !== patch.pr) store.updateUser({ prefs: { lastPr: patch.pr } }).catch(() => {});   // 마지막 여행 기억
   const nav = NAV_KEYS.some(k => k in patch && patch[k] !== state[k]);
-  if (('c' in patch && patch.c !== state.c) || ('lg' in patch && patch.lg !== state.lg)) { hidden.clear(); pin = null; askSave = false; legCustom = null; atEdit = null; results = null; query = ''; searchErr = ''; dayCfgOpen = null; }   // 다른 도시의 검색 결과·고치기 상태가 남지 않게
+  if (('c' in patch && patch.c !== state.c) || ('lg' in patch && patch.lg !== state.lg)) { hidden.clear(); pin = null; pickTab = null; askSave = false; legCustom = null; atEdit = null; results = null; query = ''; searchErr = ''; dayCfgOpen = null; }   // 다른 도시의 검색 결과·고치기 상태가 남지 않게
   const before = encode(state);
   state = { ...state, ...patch };
   const after = encode(state);
@@ -205,24 +205,28 @@ function renderTabs() {
   // 단계 토글은 없다 — 플랜은 한 화면
 }
 
+// 출발점에 이름 붙이기 — 좌표만 보이면 어느 숙소인지 모른다. 내 장소·도시 장소 중 150m 안에 있는 것의 이름, 없으면 null
+function startName(s) {
+  if (!s) return null;
+  const near = [...state.u, ...city.places].find(p => distanceKm(p, s) < 0.15);
+  return near ? near.name : null;
+}
+const coord = s => `${s.lat.toFixed(4)}, ${s.lng.toFixed(4)}`;
 function drawStart() {
   map.clear('start');
   const s = state.s || { lat: city.center[0], lng: city.center[1] };
   // 숙소는 번호 역과 다른 모양 — 집 모양 네모. 안 찍었으면 도심 기본값이라 점선 동그라미
-  if (state.s) map.html('start', s, `<div class="st stay"><i>⌂</i><span>숙소</span></div>`, { title: '출발점(숙소) — 설정에서 옮겨요' });
+  if (state.s) map.html('start', s, `<div class="st stay"><i>⌂</i><span>${esc(startName(s) || '숙소')}</span></div>`, { title: `출발점(숙소) ${coord(s)}` });
   else map.circle('start', s, { radius: 8, color: '#22201c', fillColor: '#fff', weight: 2, dashed: true, title: '출발점(도심 기본값) — 숙소를 찍으면 여기서 시작해요' });
 }
 
-function renderSettings(side) {   // 기본값(시간·이동·출발점) + 해와 그림자
+const ALGO_SUM = { area: '구역별로 나눔', route: '한 줄로 나눔', even: '고르게 나눔', priority: '순위대로 나눔' };
+function renderSettings(side) {   // 자동으로 짤 때 들어가는 값 — 하루 시간·이동·나누기·출발점. 접힌 한 줄로 지금 값이 다 보인다
   const d = $('details', 'panel settings'); d.open = settingsOpen; d.ontoggle = () => { settingsOpen = d.open; };
-  d.appendChild($('summary', null, `<b>설정</b> <span class="muted">${esc(CITIES[state.c])} · ${state.d}일 · ${hm(state.t)}–${hm(state.e)} · ${state.v === 'taxi' ? '택시 위주' : '걷기+지하철'}</span>`));
+  const sname = state.s ? `⌂ ${startName(state.s) || coord(state.s)}` : '도심';
+  d.appendChild($('summary', null, `<b>설정</b> <span class="muted">${hm(state.t)}–${hm(state.e)} · ${state.v === 'taxi' ? '택시' : '걷기+지하철'} · ${ALGO_SUM[state.a || 'area']} · 출발 ${esc(sname)}</span>`));
   const p = d;
-  const row0 = $('div', 'row regions');
-  row0.appendChild($('span', null, `<b>${esc(CITIES[state.c])}</b> <span class="muted">${esc(INDEX.cities[state.c]?.countryName || '')}</span>`));
-  const chg = $('button', 'btn sm', '도시 바꾸기'); chg.type = 'button'; chg.onclick = () => setState({ tab: 'home' }); row0.appendChild(chg);
-  p.appendChild(row0);
-  p.appendChild($('p', 'muted', '아래는 모든 날의 기본값이에요. 날짜 블록의 「설정」에서 날마다 다르게 둘 수 있어요.'));
-  const row2 = $('div', 'row');
+  const row2 = $('div', 'row'); row2.title = '모든 날의 기본값 — 날마다 다르게는 날짜 블록의 「설정」';
   row2.append($('span', 'muted', `하루`), stepper(state.t, d => setState({ t: Math.max(0, Math.min(state.e - 60, state.t + d * 30)) }), hm), $('span', 'muted', '~'), stepper(state.e, d => setState({ e: Math.max(state.t + 60, Math.min(1440, state.e + d * 30)) }), hm));
   p.appendChild(row2);
   const row3 = $('div', 'row regions'); row3.appendChild($('span', 'muted', '이동'));
@@ -231,11 +235,15 @@ function renderSettings(side) {   // 기본값(시간·이동·출발점) + 해�
     b.onclick = () => setState({ v }); row3.appendChild(b);
   }
   p.appendChild(row3);
+  // 나누기 — 담은 곳을 며칠에 어떻게 흩을지. 단추가 아니라 값이라 여기 있다 (12-25 영철). 직접 손본 일정엔 「자동으로 다시 짜기」를 눌러야 적용된다
+  const row5 = $('div', 'row regions algos'); row5.appendChild($('span', 'muted', '나누기'));
+  for (const [k, label] of Object.entries(ALGOS)) { const b = $('button', 'chip', label); b.type = 'button'; b.title = ALGO_HINT[k] + (state.o ? ' — 직접 손본 일정엔 「자동으로 다시 짜기」를 눌러야 적용돼요' : ''); b.setAttribute('aria-pressed', (state.a || 'area') === k); b.onclick = () => setState({ a: k }); row5.appendChild(b); }
+  p.appendChild(row5);
   const row4 = $('div', 'row regions'); row4.appendChild($('span', 'muted', '출발점'));
-  const pick = $('button', 'btn sm' + (pickStart ? ' primary' : ''), pickStart ? '지도를 눌러 주세요…' : (state.s ? '출발점 옮기기' : '숙소 위치 고르기'));
-  pick.type = 'button'; pick.onclick = () => { pickStart = !pickStart; render(); };
+  row4.appendChild($('span', null, state.s ? `<b>${esc(startName(state.s) || coord(state.s))}</b>` : '<b>도심</b>'));
+  const pick = $('button', 'btn sm' + (pickStart ? ' primary' : ''), pickStart ? '지도를 눌러 주세요…' : (state.s ? '옮기기' : '숙소 위치 고르기'));
+  pick.type = 'button'; pick.title = '지도를 눌러 정해요 — 검색 결과의 「출발점으로」로도 돼요'; pick.onclick = () => { pickStart = !pickStart; render(); };
   row4.appendChild(pick);
-  row4.appendChild($('span', 'muted', state.s ? `${state.s.lat.toFixed(4)}, ${state.s.lng.toFixed(4)}` : '안 찍으면 도심에서 출발'));
   if (state.s) { const clr = $('button', 'btn sm', '지우기'); clr.type = 'button'; clr.onclick = () => setState({ s: null }); row4.appendChild(clr); }
   p.appendChild(row4);
   side.appendChild(d);
@@ -579,7 +587,7 @@ function renderDayCfg(i) {
     cfg.append(stepper(t0, dd => setDay(i, { t: Math.max(0, Math.min(e0 - 60, t0 + dd * 30)) }), hm), $('span', 'muted', '~'), stepper(e0, dd => setDay(i, { e: Math.max(t0 + 60, Math.min(1440, e0 + dd * 30)) }), hm));
     for (const [v, label] of [['transit', '걷기+지하철'], ['taxi', '택시']]) { const b = $('button', 'btn sm' + ((ov.v || state.v) === v ? ' primary' : ''), label); b.type = 'button'; b.onclick = () => setDay(i, { v }); cfg.appendChild(b); }
     const ps = $('button', 'btn sm' + (pickDayStart === i ? ' primary' : ''), pickDayStart === i ? '지도를 눌러 주세요…' : (ov.s ? '출발점 옮기기' : '이 날 출발점')); ps.type = 'button'; ps.onclick = () => { pickDayStart = pickDayStart === i ? null : i; render(); }; cfg.appendChild(ps);
-    if (ov.s) { const c = $('button', 'btn sm', '출발점 지우기'); c.type = 'button'; c.onclick = () => setDay(i, { s: null }); cfg.appendChild(c); }
+    if (ov.s) { const n = $('span', 'muted', esc(startName(ov.s) || coord(ov.s))); n.title = coord(ov.s); cfg.appendChild(n); const c = $('button', 'btn sm', '출발점 지우기'); c.type = 'button'; c.onclick = () => setDay(i, { s: null }); cfg.appendChild(c); }
   }
   return cfg;
 }
@@ -610,7 +618,7 @@ function mountPlanBar(label) {
   planBarLabel = state.tab === 'plan' ? label : null;
   let bar = document.getElementById('planbar');
   if (planBarLabel && !bar) { bar = $('button', 'planbar'); bar.id = 'planbar'; bar.type = 'button'; bar.hidden = true; document.body.appendChild(bar); }
-  if (bar) { bar.innerHTML = planBarLabel ? `<b>${esc(planBarLabel)}</b> — 일정 보기 ↑` : ''; bar.onclick = () => document.querySelector('.v2lines')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  if (bar) { bar.innerHTML = planBarLabel ? `<b>${esc(planBarLabel)}</b> — 일정 보기 ↑` : ''; bar.onclick = async () => { if (!document.querySelector('.v2lines')) { pickTab = false; await render(); } document.querySelector('.v2lines')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; }
   requestAnimationFrame(syncPlanBar);
 }
 // 지도 범례 — 날마다 번호가 1부터 다시 시작하니 색이 몇 일차인지 지도 위에 적는다
@@ -678,6 +686,7 @@ function renderAiBox(host) {
 let dragId = null;
 let atEdit = null;   // 「이 시각부터」를 적는 중인 역 (화면 상태)
 let pickOpen = true;   // 담기 상자 접힘 (화면 상태)
+let pickTab = null;    // 패널 탭 — true면 「담기」, false면 일정(전부/확정은 state.f가 가른다). null이면 플랜이 비었을 때만 담기부터
 const notesOpen = new Set();   // 설명을 펼쳐 둔 장소 (화면 상태)
 const openGroups = new Map();   // 담기 묶음 펼침 — 「도시:묶음」 → 열림 (화면 상태)
 let lastFit = null;                     // 마지막으로 지도를 맞춘 점들 — 창 크기가 바뀌면 다시 맞춘다
@@ -729,16 +738,14 @@ function renderPlan(side, entering) {
   const mi = (label, fn) => { const b = $('button', null, label); b.type = 'button'; b.onclick = () => { more.open = false; fn(); }; menu.appendChild(b); };
   mi('링크 복사', async () => { try { await navigator.clipboard.writeText(location.href); } catch { prompt('이 주소를 복사하세요', location.href); } });
   mi('하루 추가', () => setState({ d: Math.min(10, state.d + 1), o: state.o ? [...state.o.map(d => [...d]), []] : null }));
-  const autoAgain = () => { setState({ o: null }); toast('직접 정한 배정을 지우고 자동으로 다시 나눴어요', { undo: true }); };
-  if (!a.auto) mi('자동으로 다시 나누기', autoAgain);
+  const autoAgain = () => { setState({ o: null }); toast('직접 손본 일정을 지우고 자동으로 다시 짰어요', { undo: true }); };
+  if (!a.auto) mi('자동으로 다시 짜기', autoAgain);
   mi('도시 바꾸기', () => setState({ tab: 'home' }));
   mi('플랜 비우기', () => { if (places.length && !confirm('고른 장소와 날짜 배정을 모두 지울까요? 「↶ 되돌리기」로 다시 살릴 수 있어요.')) return; setState({ p: {}, m: [], k: [], f: 0, u: [], o: null, l: {}, ds: null, at: {} }); });
-  const set = $('div', 'v2set'); renderSettings(set); menu.appendChild(set);
   more.appendChild(menu);
   head.append(sv, more);
   side.appendChild(head);
   // 도시 소개 — 무엇으로 유명하고 크게 어디로 나뉘나 (11-08 영철: 「세부는 자연 관광이 유명하다, 크게 4군데」 같은 칸)
-  if (city.intro) side.appendChild($('p', 'v2intro', esc(city.intro)));
   if (askSave && curUser && !state.pr) {   // 「여행으로 저장」 — 이름을 적는 칸 (브라우저 창 대신)
     const box = $('div', 'result ask'); box.appendChild($('div', null, '<b>여행 이름</b> <span class="muted">내 여행 목록에 이렇게 보여요</span>'));
     const r = $('div', 'row'); const inp = $('input', 'text'); inp.type = 'text'; inp.value = `${CITIES[state.c]} ${state.d}일`; inp.maxLength = 60;
@@ -748,54 +755,32 @@ function renderPlan(side, entering) {
     r.append(inp, ok, no, msg); box.appendChild(r); side.appendChild(box);
     setTimeout(() => { inp.focus(); inp.select(); }, 30);
   }
-  // 보기 — 후보까지 전부 / 확정만. 확정이 하나도 없으면 전환할 게 없다
-  if (places.length && state.k?.length) {
-    const vr = $('div', 'row regions fixview');
-    vr.appendChild($('span', 'muted', '보기'));
-    for (const [f, label, hint] of [[0, `전부 ${places.length}`, '후보까지 다 노선에 넣어요'], [1, `확정만 ${fixedN}`, '확정한 곳만 노선·시간·지도에 넣고, 후보는 담기 목록에 흐리게 남아요']]) {
-      const b = $('button', 'chip', label); b.type = 'button'; b.title = hint; b.setAttribute('aria-pressed', (state.f ? 1 : 0) === f); b.onclick = () => setState({ f }); vr.appendChild(b);
-    }
-    if (only && candN) vr.appendChild($('span', 'muted', `후보 ${candN}곳은 빠져 있어요`));
-    side.appendChild(vr);
-  }
-  // 나누는 방법 — 자동일 때 넷 중 하나, 직접 배정이면 자동으로 돌아가는 단추
-  if (places.length) {
-    const ar = $('div', 'row regions algos');
-    if (a.auto || a.pool.length) {
-      ar.appendChild($('span', 'muted', a.auto ? '나누기' : '나누는 방법'));
-      for (const [k, label] of Object.entries(ALGOS)) { const b = $('button', 'chip', label); b.type = 'button'; b.title = ALGO_HINT[k]; b.setAttribute('aria-pressed', (state.a || 'area') === k); b.onclick = () => setState({ a: k }); ar.appendChild(b); }
-      if (!a.auto) { const b = $('button', 'chip', '전부 자동으로 다시'); b.type = 'button'; b.title = '직접 정한 배정과 미정을 지우고 처음부터 자동으로 나눠요'; b.onclick = autoAgain; ar.appendChild(b); }
-    } else {
-      ar.appendChild($('span', 'muted', '직접 정한 배정이에요'));
-      const b = $('button', 'chip', '자동으로 다시 나누기'); b.type = 'button'; b.onclick = autoAgain; ar.appendChild(b);
-    }
-    side.appendChild(ar);
-  }
-  // 출발점(숙소) — 날마다 여기서 시작한다. 전엔 ⋯ 메뉴 안에만 있어 못 찾았다
-  const sr = $('div', 'row regions startrow'); sr.appendChild($('span', 'muted', '출발점(숙소)'));
-  sr.appendChild($('span', null, state.s ? `<b>${state.s.lat.toFixed(4)}, ${state.s.lng.toFixed(4)}</b>` : '<b>도심</b> <span class="muted">— 숙소를 찍으면 동선이 거기서 시작해요</span>'));
-  const sp = $('button', 'chip' + (pickStart ? ' on' : ''), pickStart ? '지도를 눌러 주세요…' : (state.s ? '숙소 위치 옮기기' : '숙소 위치 고르기')); sp.type = 'button'; sp.onclick = () => { pickStart = !pickStart; pin = null; render(); }; sr.appendChild(sp);
-  if (state.s) { const sc = $('button', 'chip', '지우기'); sc.type = 'button'; sc.onclick = () => setState({ s: null }); sr.appendChild(sc); }
-  sr.appendChild($('span', 'muted', '검색 결과의 「출발점으로」로도 정해요'));
-  side.appendChild(sr);
+  // 탭 셋 — 전부(담은 곳 전부로 짠 일정) · 확정(확정한 곳만으로 짠 일정) · 담기(목록). 「보기」 단추 줄은 탭 둘이 맡는다 (12-25 영철)
+  if (pickTab === null) pickTab = !places.length;   // 빈 플랜은 담기부터
+  const tabsEl = $('div', 'v2tabs');
+  const tb = (html, on, fn, { title = '', disabled = false } = {}) => { const b = $('button', 'tab' + (on ? ' on' : ''), html); b.type = 'button'; b.setAttribute('aria-pressed', on); if (title) b.title = title; b.disabled = disabled; b.onclick = fn; tabsEl.appendChild(b); return b; };
+  tb(`전부 <small>${places.length}</small>`, !pickTab && !only, () => { pickTab = false; if (state.f) setState({ f: 0 }); else render(); }, { title: '담은 곳 전부로 짠 일정 — 후보도 들어가요' });
+  tb(`확정 <small>${fixedN}</small>`, !pickTab && only, () => { pickTab = false; if (!state.f) setState({ f: 1 }); else render(); }, { title: fixedN ? '확정한 곳만으로 짠 일정 — 후보는 빠져요' : '담기에서 「확정」을 누르면 생겨요', disabled: !fixedN });
+  tb(`담기 <small>${places.length}/${city.places.length}</small>`, pickTab, () => { pickTab = true; render(); }, { title: '갈 만한 곳 목록 — 체크해서 담아요' });
+  side.appendChild(tabsEl);
+  const pickHost = $('div', 'v2pick');   // 담기 탭의 내용 — 검색·담으면·목록·소개
 
   // 넣기 — 검색 + AI
   const add = $('div', 'v2add');
   add.appendChild(renderSearch());
   if (pin) add.appendChild(renderPin());
   if (FEATURES.ai) renderAiBox(add);   // 서버 함수(plan-chat)를 배포한 뒤 config.js에서 켠다
-  side.appendChild(add);
+  pickHost.appendChild(add);
 
   // 담으면 어디로 — 검색·체크로 담은 곳이 들어갈 자리. 기본은 미정이라 담는 동안 날이 멋대로 안 정해진다 (11-15 영철)
   const tr = $('div', 'row regions addrow');
   tr.appendChild($('span', 'muted', '담으면'));
   tr.appendChild(dayPicker(days.length, addDay == null ? '' : String(Math.min(addDay, days.length - 1)), v => { addDay = v === '' ? null : Number(v); render(); }, '미정'));
-  tr.appendChild($('span', 'muted', addDay == null ? '— 날은 나중에 「날짜별로 나누기」로 한 번에' : `— 담는 곳은 ${addDay + 1}일차`));
-  side.appendChild(tr);
+  pickHost.appendChild(tr);
 
   // 담기 — 구역별(areas, 지도 테두리와 같은 색) 또는 1·2·3순위별 묶음. 행마다 체크, 고르면 꼭·체류·설명이 붙고, 끌어서 날에 놓는다 (11-02의 전체 목록 그대로)
   const pk = $('details', 'v2pickbox'); pk.open = pickOpen; pk.ontoggle = () => { pickOpen = pk.open; };
-  pk.appendChild($('summary', null, `담기 <span class="muted">${city.places.length}곳 중 ${places.length} 골랐어요 · 체크하고 체류를 골라요</span>`));
+  pk.appendChild($('summary', null, `<span class="muted">${city.places.length}곳 중 ${places.length} 골랐어요 · 체크하면 담겨요</span>`)); pk.open = true;
   const e = $('div', 'v2empty');
   if (!places.length) e.appendChild($('p', null, `<b>가고 싶은 곳을 골라 보세요.</b> 고른 순서대로 며칠에 어떻게 돌지 바로 짜 드려요.`));
   const rowOf = (pl, into) => {
@@ -855,8 +840,9 @@ function renderPlan(side, entering) {
     });
     e.appendChild(panel);
   }
-  pk.appendChild(e); side.appendChild(pk);
+  pk.appendChild(e); pickHost.appendChild(pk);
   applyFilter(pk);
+  if (city.intro) { const di = $('details', 'panel intro'); di.appendChild($('summary', null, '<b>도시 소개</b>')); di.appendChild($('p', 'v2intro', esc(city.intro))); pickHost.appendChild(di); }
   const sched = document.createDocumentFragment();   // 날짜별 노선 — 늘 담기 목록 아래. 고르면 노선이 위로 올라가던 것은 담기가 갑자기 밑으로 사라져 헷갈렸다(11-14 영철)
 
   // 미정 — 날을 안 정하고 담은 곳이 모이는 칸. 쌓아 두었다가 「날짜별로 나누기」로 한 번에 나눈다 (11-15 영철)
@@ -885,7 +871,7 @@ function renderPlan(side, entering) {
       row.append(mv, rm); list.appendChild(row);
     }
     box.appendChild(list);
-    sched.appendChild(box);
+    if (pickTab) pickHost.insertBefore(box, pk); else sched.appendChild(box);   // 미정은 담는 자리(담기 탭)와 일정 자리 둘 다에서 보여야 — 담은 게 어디 갔는지 알 수 있게
   }
 
   // 노선 — 날마다 하나
@@ -988,13 +974,18 @@ function renderPlan(side, entering) {
   });
   if (state.d < 10) { const ad = $('button', 'addday', '+ 하루 추가'); ad.type = 'button'; ad.onclick = () => setState({ d: state.d + 1, o: state.o ? [...state.o.map(d => [...d]), []] : null }); lines.appendChild(ad); }
   if (a.auto && places.length) lines.appendChild($('p', 'muted', '지금은 자동으로 나눴어요. ⋮⋮를 잡아 끌면 같은 날 안에서 순서를 바꾸거나 다른 날로 옮길 수 있고, 🕓로 「이 시각부터」(노을·야경)를 정하면 그 시각에 맞춰 끼워요.'));
-  else if (places.length && !a.pool.length) lines.appendChild($('p', 'muted', '직접 정한 배정이에요. 새로 담는 곳은 「담으면」에서 고른 자리로 들어가요.'));
   // 비거나 두 시간이 안 되는 날이 있으면 — 장소가 일수에 비해 적다는 뜻
   if (a.pool.length && days.some(d => !d.stops.length)) lines.appendChild($('p', 'muted', `비어 있는 날이 있어요 — 위 미정 칸의 「날짜별로 나누기」를 누르면 미정 ${a.pool.length}곳을 날에 나눠 담아요.`));
   else if (places.length && days.length > 1 && days.some(d => !d.stops.length || d.end - d.stops[0].arrive < 120)) lines.appendChild($('p', 'muted', '비거나 짧은 날이 있어요. 장소를 더 담거나 「균등」으로 나누거나, 날 머리의 ×로 하루를 빼면 알차져요.'));
   if (result.dropped?.length) lines.appendChild($('p', 'warnline', `시간이 모자라 뺀 곳: ${result.dropped.map(x => esc(x.place.name)).join(', ')} — ☆를 ★로 바꾸면 꼭 넣어요.`));
   sched.appendChild(lines);
-  side.appendChild(sched);
+  if (pickTab) side.appendChild(pickHost);
+  else {
+    renderSettings(side);   // 하루 시간·이동·나누기·출발점 — 자동으로 짤 때 들어가는 값, 접힌 한 줄
+    if (!a.auto) { const r = $('div', 'row regions autorow'); r.appendChild($('span', 'muted', '직접 손본 일정이에요')); const b = $('button', 'chip', '자동으로 다시 짜기'); b.type = 'button'; b.title = '손본 배정과 미정을 지우고 설정의 나누기 방법으로 처음부터 다시 짜요'; b.onclick = autoAgain; r.appendChild(b); side.appendChild(r); }
+    if (only && candN) side.appendChild($('p', 'muted candnote', `후보 ${candN}곳은 빠져 있어요 — 담기 탭에서 「확정」을 누르면 들어와요`));
+    side.appendChild(sched);
+  }
   mountPlanBar(places.length ? `${days.length}일 · ${places.length}곳${a.pool.length ? ` · 미정 ${a.pool.length}` : ''}` : null);
   mountLegend(places.length && days.length > 1 ? days.map((d, i) => ({ i, n: d.stops.length, off: hidden.has(i) })) : null);
 
@@ -1022,7 +1013,7 @@ function renderPlan(side, entering) {
   }
   if (sunOpen) mountSun(result.days.length ? result : { days }, start);
   if (pin) map.circle('places', pin, { radius: 9, color: '#1f4fa8', weight: 2.5, fillColor: '#fff', dashed: true, title: '찍은 자리' });
-  bindMapClick(e => { pin = { lat: e.latlng.lat, lng: e.latlng.lng }; render(); setTimeout(() => document.querySelector('.pincard input.text')?.focus(), 50); });
+  bindMapClick(e => { pin = { lat: e.latlng.lat, lng: e.latlng.lng }; pickTab = true; render(); setTimeout(() => document.querySelector('.pincard input.text')?.focus(), 50); });
 }
 
 // 지도에서 찍은 자리 — 이름 · 용도(머무는 시간) · 어느 날 → 담기. 옛날엔 브라우저 창 두 개로 물었다
@@ -1063,7 +1054,7 @@ function drawAreas(opacity = 0.55) {
 function renderSearch() {
   const p = $('div', 'search');
   const row = $('div', 'row');
-  const inp = $('input', 'text'); inp.type = 'search'; inp.placeholder = '장소 검색 (예: 마젤란, Ayala)'; inp.value = query;
+  const inp = $('input', 'text'); inp.type = 'search'; inp.placeholder = '장소 검색'; inp.title = '글자를 치면 아래 담기 목록을 거르고, Enter나 「장소 검색」은 지도(OpenStreetMap·위키데이터)에서 찾아요. 가게·카페는 잘 안 나올 수 있어요'; inp.value = query;
   inp.oninput = () => { query = inp.value; applyFilter(document.getElementById('side')); };
   const go = $('button', 'btn', '장소 검색'); go.type = 'button';
   const run = async () => {
@@ -1075,7 +1066,6 @@ function renderSearch() {
   go.onclick = run; inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); run(); } };
   row.append(inp, go); p.appendChild(row);
   // 검색 범위 — 자리표시에 길게 넣었더니 칸 폭에서 잘렸다(11-08). 칸 아래 한 줄로
-  if (!results && !searching && !searchErr) p.appendChild($('p', 'muted hint', '글자를 치면 아래 담기 목록을 거르고, Enter나 「장소 검색」은 담기 목록과 지도(OpenStreetMap·위키데이터)에서 찾아요. 가게·카페는 잘 안 나올 수 있어요.'));
   if (searching) p.appendChild($('p', 'muted', '찾는 중…'));
   if (searchErr) p.appendChild($('p', null, `<b style="color:var(--warn)">${esc(searchErr)}</b>`));
   if (results) {
