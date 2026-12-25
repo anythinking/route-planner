@@ -1,6 +1,7 @@
 import { plan, hm, ALGOS } from './engine.js';
 import { distanceKm } from './travel.js';
 import { decode, encode, DEFAULTS, TABS, PAGES, resolvePlaces, legsOf, withLeg, freshPlan, removeUserPlace, planHash } from './state.js';
+import { KINDS, KIND_KEYS, kindOf, kindTag } from './kinds.js';
 import { renderPage } from './pages.js';
 import { esc, stepper } from './html.js';
 import { search, matchLocal, notNear } from './search.js';
@@ -207,7 +208,9 @@ function renderTabs() {
 function drawStart() {
   map.clear('start');
   const s = state.s || { lat: city.center[0], lng: city.center[1] };
-  map.circle('start', s, { radius: 8, color: '#22201c', fillColor: '#fff', weight: 2, title: state.s ? '출발점(숙소)' : '출발점(도심 기본값)' });
+  // 숙소는 번호 역과 다른 모양 — 집 모양 네모. 안 찍었으면 도심 기본값이라 점선 동그라미
+  if (state.s) map.html('start', s, `<div class="st stay"><i>⌂</i><span>숙소</span></div>`, { title: '출발점(숙소) — 설정에서 옮겨요' });
+  else map.circle('start', s, { radius: 8, color: '#22201c', fillColor: '#fff', weight: 2, dashed: true, title: '출발점(도심 기본값) — 숙소를 찍으면 여기서 시작해요' });
 }
 
 function renderSettings(side) {   // 기본값(시간·이동·출발점) + 해와 그림자
@@ -561,7 +564,8 @@ function dayPicker(nDays, value, onChange, first = null) {
   sel.onchange = () => onChange(sel.value); return sel;
 }
 // 검색으로 찾은 곳의 용도 — 머무는 시간이 달라진다. 역·정류장은 「경유」가 맞다
-const USES = [['see', '구경', 60], ['quick', '잠깐 들르기', 20], ['meal', '식사', 60], ['long', '오래 머물기', 120], ['via', '경유 (머물지 않음)', 5]];
+const USES = [['see', '구경', 60, 'sight'], ['quick', '잠깐 들르기', 20, 'sight'], ['meal', '식사', 60, 'food'], ['clinic', '병원·진료', 60, 'clinic'], ['stay', '숙소', 30, 'stay'], ['long', '오래 머물기', 120, 'sight'], ['via', '경유 (머물지 않음)', 5, 'sight']];   // [값, 이름, 분, 종류]
+const useOf = v => USES.find(x => x[0] === v) || USES[0];
 
 // 날짜 블록 — [1일차 ▾ · 3곳] 안에 그날 갈 곳, 「+ 여기에 추가」, 「+ 하루 추가」
 function renderDayCfg(i) {
@@ -623,8 +627,8 @@ let query = '', results = null, searching = false, searchErr = '';   // 검색 �
 // 입력한 글자로 목록을 거른다 — 다시 그리지 않고 숨기기만 (입력 포커스를 지키려고)
 function applyFilter(side) {
   const q = query.trim().toLowerCase();
-  side.querySelectorAll('[data-name]').forEach(el => { el.hidden = !!q && !el.dataset.name.includes(q); });
-  side.querySelectorAll('.v2zone').forEach(z => { z.hidden = !!q && ![...z.querySelectorAll('.place')].some(c => !c.hidden); const g = z.querySelector('details.group'); if (q && !z.hidden && g) g.open = true; });
+  side.querySelectorAll('[data-name]').forEach(el => { el.hidden = (!!q && !el.dataset.name.includes(q)) || (!!kindFilter && !!el.dataset.kind && el.dataset.kind !== kindFilter); });   // 글자 필터와 종류 필터를 같이
+  side.querySelectorAll('.v2zone').forEach(z => { z.hidden = (!!q || !!kindFilter) && ![...z.querySelectorAll('.place')].some(c => !c.hidden); const g = z.querySelector('details.group'); if ((q || kindFilter) && !z.hidden && g) g.open = true; });
   const pk = side.querySelector('.v2pickbox'); if (pk && q) pk.open = true;
 }
 
@@ -677,6 +681,7 @@ let pickOpen = true;   // 담기 상자 접힘 (화면 상태)
 const notesOpen = new Set();   // 설명을 펼쳐 둔 장소 (화면 상태)
 const openGroups = new Map();   // 담기 묶음 펼침 — 「도시:묶음」 → 열림 (화면 상태)
 let lastFit = null;                     // 마지막으로 지도를 맞춘 점들 — 창 크기가 바뀌면 다시 맞춘다
+let kindFilter = null; // 담기 목록·지도의 종류 필터 (food·clinic…) — 화면 상태
 let pin = null;        // 지도에서 찍은 자리 {lat,lng} — 이름·시간을 적는 칸이 뜬다 (옛 prompt 둘 대신)
 let askSave = false;   // 「여행으로 저장」 이름 칸
 let legCustom = null;  // 분을 직접 적는 중인 구간 키
@@ -798,7 +803,8 @@ function renderPlan(side, entering) {
     const row = $('div', 'row place drag' + (pl.weight === 1 ? ' w1' : '')); row.dataset.name = pl.name.toLowerCase(); row.draggable = true;
     row.ondragstart = ev => { ev.dataTransfer.setData('text/place', pl.id); ev.dataTransfer.effectAllowed = 'copyMove'; };
     const cb = $('input'); cb.type = 'checkbox'; cb.checked = chosen; cb.id = 'cb-' + pl.id; cb.onchange = () => togglePlace(pl.id);
-    const lab = $('label', null, esc(pl.name)); lab.htmlFor = cb.id;
+    const lab = $('label', null, esc(pl.name) + (kindTag(pl) ? ' ' + kindTag(pl) : '')); lab.htmlFor = cb.id;
+    row.dataset.kind = kindOf(pl);   // 종류 필터는 applyFilter가 글자 필터와 같이 건다
     row.append(cb, lab);
     if (chosen) {
       const mustBtn = $('button', 'btn sm' + (must ? ' primary' : ''), '꼭'); mustBtn.type = 'button'; mustBtn.title = must ? '꼭 가기 해제' : '꼭 가기 — 시간이 모자라도 안 빠져요';
@@ -816,12 +822,19 @@ function renderPlan(side, entering) {
     if (chosen && pl.note) {   // 설명은 접어 둔다 — 고를 때마다 4~5줄씩 펼쳐져 노선이 화면 밖으로 밀렸다
       const open = notesOpen.has(pl.id), nb = $('button', 'btn sm notebtn', open ? '설명 접기' : '설명'); nb.type = 'button'; nb.setAttribute('aria-expanded', open);
       nb.onclick = () => { open ? notesOpen.delete(pl.id) : notesOpen.add(pl.id); render(); }; row.appendChild(nb);
-      if (open) { const note = $('p', 'muted note', pl.note); note.dataset.name = row.dataset.name; into.appendChild(note); }
+      if (open) { const note = $('p', 'muted note', pl.note); note.dataset.name = row.dataset.name; note.dataset.kind = row.dataset.kind; into.appendChild(note); }
     }
   };
   // 묶음 — 구역(areas)이 있으면 구역별(처음엔 다 펼침), 없으면 1·2·3순위별(처음엔 1순위만). 펼침은 묶음 이름으로 기억
   const groups = city.areas ? city.areas.map((ar, i) => ({ key: ar.id, name: ar.name, blurb: ar.blurb || '', color: `var(${DAY_COLORS[i] || '--d1'})`, open: true, list: [...city.places.filter(p => p.area === ar.id)].sort((a, b) => a.weight - b.weight) }))
     : [1, 2, 3].map(w => ({ key: 'w' + w, name: WEIGHT_LABEL[w], blurb: '', color: ['', 'var(--gold)', 'var(--d1)', 'var(--line)'][w], open: w === 1, list: city.places.filter(p => p.weight === w) })).filter(g => g.list.length);
+  // 종류 필터 — 숙소·공항·식당·병원처럼 "무엇을 하러 가는 곳"으로 거른다 (화면 상태, 링크엔 안 남는다)
+  { const kr = $('div', 'row regions kinds'); kr.appendChild($('span', 'muted', '종류'));
+    const cnt = Object.fromEntries(KIND_KEYS.map(k => [k, 0])); for (const pl of city.places) cnt[kindOf(pl)]++;
+    const all = $('button', 'chip', `전부 ${city.places.length}`); all.type = 'button'; all.setAttribute('aria-pressed', !kindFilter); all.onclick = () => { kindFilter = null; render(); }; kr.appendChild(all);
+    for (const k of KIND_KEYS) { if (!cnt[k]) continue; const b = $('button', 'chip', `${KINDS[k].glyph ? KINDS[k].glyph + ' ' : ''}${KINDS[k].label} ${cnt[k]}`); b.type = 'button'; b.title = KINDS[k].hint; b.setAttribute('aria-pressed', kindFilter === k); b.onclick = () => { kindFilter = kindFilter === k ? null : k; render(); }; kr.appendChild(b); }
+    if (kindFilter) kr.appendChild($('span', 'muted', '지도의 안 고른 점도 이 종류만 보여요'));
+    e.appendChild(kr); }
   // 구역은 보편적인 말이 아니라서 묶음 위에 한 줄 풀어 둔다 (11-08)
   if (city.areas) e.appendChild($('p', 'muted zonehint', `<b>구역</b>은 서로 가까운 곳끼리 묶은 동네예요. 지도에도 같은 색 점선 테두리로 그려 두었어요 — 한 구역 안은 걷거나 짧게 타고, 구역 사이는 차나 전철로 옮겨 가요.`));
   for (const g of groups) {
@@ -932,7 +945,7 @@ function renderPlan(side, entering) {
       li.innerHTML = `<time>${hm(st2.arrive)}${st2.wait ? `<small title="${hm(st2.arrive - st2.wait)}에 닿아 기다려요">대기 ${st2.wait >= 60 ? `${Math.floor(st2.wait / 60)}시간${st2.wait % 60 ? ' ' + st2.wait % 60 + '분' : ''}` : st2.wait + '분'}</small>` : ''}${st2.late ? `<small class="warn" title="그 시각보다 ${st2.late}분 늦게 닿아요">${st2.late}분 늦음</small>` : ''}</time><i class="dot"></i>`;
       { const g = $('span', 'grip', '⋮⋮'); g.title = '잡아 끌어 순서나 날을 바꿔요'; li.appendChild(g); }
       const body = $('div', 'body');
-      body.appendChild($('div', 'nm', `${esc(pl.name)}${pl.must ? ' <span class="star" title="꼭 가기">★</span>' : ''}${state.k?.length && !pl.fixed ? ' <span class="cand" title="아직 후보 — 「확정」을 누르면 확정만 보기에 남아요">후보</span>' : ''}${who ? ` <span class="who">${esc(who)}</span>` : ''}`));
+      body.appendChild($('div', 'nm', `${esc(pl.name)}${kindTag(pl) ? ' ' + kindTag(pl) : ''}${pl.must ? ' <span class="star" title="꼭 가기">★</span>' : ''}${state.k?.length && !pl.fixed ? ' <span class="cand" title="아직 후보 — 「확정」을 누르면 확정만 보기에 남아요">후보</span>' : ''}${who ? ` <span class="who">${esc(who)}</span>` : ''}`));
       const meta = $('div', 'meta');
       if (!pl.user) { const sel = $('select', 'quiet'); pl.opts.forEach((o, j) => { const op = $('option', null, `${o.label} · ${o.min}분`); op.value = j; op.selected = pl.opt === j; sel.appendChild(op); }); sel.onchange = () => setState({ p: { ...state.p, [pl.id]: Number(sel.value) } }); meta.appendChild(sel); }
       else meta.appendChild($('span', null, `${esc(pl.opts[0].min)}분`));
@@ -990,7 +1003,7 @@ function renderPlan(side, entering) {
   // 지도 — 노선색 선 + 역 번호·이름표, 안 고른 곳은 흐린 점(누르면 추가)
   const chosen = new Set(places.map(p => p.id)), poolSet = new Set(a.pool);
   if (city.areas) drawAreas(places.length ? 0.3 : 0.55);   // 어디가 어디인지 — 구역 테두리와 이름, 고른 뒤엔 흐리게 (고칠 것 11-08)
-  for (const pl of city.places) if (!chosen.has(pl.id)) map.html('places', pl, `<div class="mk${pl.weight === 1 ? ' w1' : ''}"><i></i>${pl.weight === 1 ? `<span>${esc(pl.name)}</span>` : ''}</div>`, { title: pl.name + ' — 눌러서 추가', onClick: () => togglePlace(pl.id) });
+  for (const pl of city.places) if (!chosen.has(pl.id) && (!kindFilter || kindOf(pl) === kindFilter)) map.html('places', pl, `<div class="mk${pl.weight === 1 ? ' w1' : ''}"><i></i>${pl.weight === 1 ? `<span>${esc(pl.name)}</span>` : ''}</div>`, { title: pl.name + ' — 눌러서 추가', onClick: () => togglePlace(pl.id) });
   // 미정 — 담았지만 아직 날이 없는 곳. 노선에 안 들어가 지도에서 사라지면 어디 있는지 가늠이 안 된다
   for (const pl of places) if (poolSet.has(pl.id)) map.html('places', pl, `<div class="mk pool${pl.weight === 1 ? ' w1' : ''}"><i></i>${pl.weight === 1 ? `<span>${esc(pl.name)}</span>` : ''}</div>`, { title: pl.name + ' — 미정' + (addDay == null ? ' (「담으면」에서 날을 고르면 눌러서 보내요)' : ` (눌러서 ${addDay + 1}일차로)`), onClick: () => { if (addDay == null) toast(`${pl.name} — 미정이에요. 위 「담으면」에서 날을 고르면 눌러서 보낼 수 있어요`); else dropToDay(pl.id, addDay); } });
   const bounds = [[start.lat, start.lng]];
@@ -1023,7 +1036,7 @@ function renderPin() {
   const daySel = dayPicker(a.days.length, dayVal, v => { dayVal = v; }, '미정');
   const useSel = $('select', 'quiet'); useSel.title = '용도'; for (const [v, l, m] of USES) { const o = $('option', null, `${l} · ${m}분`); o.value = v; useSel.appendChild(o); }
   const add = $('button', 'btn sm primary', '담기'); add.type = 'button'; const no = $('button', 'btn sm', '취소'); no.type = 'button';
-  const go = () => { const name = nm.value.trim().replace(/[~|]/g, ' '); if (!name) { nm.focus(); return; } const min = USES.find(x => x[0] === useSel.value)[2]; const at = pin; pin = null; addUserPlace({ name, lat: at.lat, lng: at.lng, min }, dayVal === '' ? null : Number(dayVal)); };
+  const go = () => { const name = nm.value.trim().replace(/[~|]/g, ' '); if (!name) { nm.focus(); return; } const [, , min, kind] = useOf(useSel.value); const at = pin; pin = null; addUserPlace({ name, lat: at.lat, lng: at.lng, min, ...(kind !== 'sight' ? { kind } : {}) }, dayVal === '' ? null : Number(dayVal)); };
   add.onclick = go; no.onclick = () => { pin = null; render(); }; nm.onkeydown = e => { if (e.key === 'Enter') go(); if (e.key === 'Escape') { pin = null; render(); } };
   r.append(nm, daySel, useSel, add, no); card.appendChild(r);
   card.appendChild($('p', 'muted', '다른 자리를 찍으면 핀이 옮겨 가요.'));
@@ -1097,10 +1110,11 @@ function renderSearch() {
       let dayVal = addDay == null ? '' : String(Math.min(addDay, a.days.length - 1));   // 안 고르면 미정
       const daySel = dayPicker(a.days.length, dayVal, v => { dayVal = v; }, '미정');
       const useSel = $('select', 'quiet'); useSel.title = '용도';
-      const isStation = /역|station|駅|정류장|bus stop|terminal|공항|airport/i.test(c.name + ' ' + c.type);
-      for (const [v, l, m] of USES) { const o = $('option', null, `${l} · ${m}분`); o.value = v; o.selected = isStation ? v === 'via' : v === 'see'; useSel.appendChild(o); }
+      const txt = c.name + ' ' + c.type, isStation = /역|station|駅|정류장|bus stop|terminal|공항|airport/i.test(txt);
+      const guess = /병원|클리닉|clinic|hospital|의원|약국|pharmacy/i.test(txt) ? 'clinic' : /호텔|hotel|숙소|hostel|료칸|ryokan|게스트하우스/i.test(txt) ? 'stay' : /식당|레스토랑|restaurant|카페|cafe|라멘|스시|sushi|ramen|izakaya|이자카야/i.test(txt) ? 'meal' : isStation ? 'via' : 'see';
+      for (const [v, l, m] of USES) { const o = $('option', null, `${l} · ${m}분`); o.value = v; o.selected = v === guess; useSel.appendChild(o); }
       const add = $('button', 'btn sm primary', '담기'); add.type = 'button';
-      add.onclick = () => { const min = USES.find(x => x[0] === useSel.value)[2]; results = null; query = ''; addUserPlace({ name: c.name.slice(0, 40), lat: c.lat, lng: c.lng, min }, dayVal === '' ? null : Number(dayVal)); };
+      add.onclick = () => { const [, , min, kind] = useOf(useSel.value); results = null; query = ''; addUserPlace({ name: c.name.slice(0, 40), lat: c.lat, lng: c.lng, min, ...(kind !== 'sight' ? { kind } : {}) }, dayVal === '' ? null : Number(dayVal)); };
       const asStart = $('button', 'btn sm', '출발점으로'); asStart.type = 'button'; asStart.title = '숙소·역처럼 하루를 시작하는 곳이면';
       asStart.title = '숙소·역처럼 하루를 시작하는 곳이면 (고른 날 — 미정이면 1일차)';
       asStart.onclick = () => { results = null; query = ''; setDay(dayVal === '' ? 0 : Number(dayVal), { s: { lat: c.lat, lng: c.lng } }); };

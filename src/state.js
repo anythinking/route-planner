@@ -23,7 +23,7 @@ export function encode(st) {
   if (st.f) q.set('f', '1');
   const atk = Object.keys(st.at || {}).sort();
   if (atk.length) q.set('at', atk.map(id => `${id}:${st.at[id]}`).join(','));
-  if (st.u.length) q.set('u', st.u.map(x => [x.name, x.lat.toFixed(5), x.lng.toFixed(5), x.min].join('~')).join('|'));
+  if (st.u.length) q.set('u', st.u.map(x => [x.name, x.lat.toFixed(5), x.lng.toFixed(5), x.min, ...(x.kind && x.kind !== 'sight' ? [x.kind] : [])].join('~')).join('|'));
   if (st.v === 'taxi') q.set('v', 'taxi');
   if (st.a && st.a !== 'area') q.set('a', st.a);
   const lk = Object.keys(st.l || {}).sort();
@@ -68,9 +68,9 @@ export function decode(hash) {
     if (ID.test(id) && !(id in Object.prototype) && Number.isInteger(n) && n >= 0 && n < 1440) st.at[id] = n;
   }
   for (const tok of (q.get('u') || '').split('|').filter(Boolean)) {
-    const [name, lat, lng, min] = tok.split('~');
+    const [name, lat, lng, min, kind] = tok.split('~');
     if (name && Number.isFinite(+lat) && Number.isFinite(+lng) && parseInt(min) > 0)
-      st.u.push({ name, lat: +lat, lng: +lng, min: parseInt(min) });
+      st.u.push({ name, lat: +lat, lng: +lng, min: parseInt(min), ...(/^[a-z]+$/.test(kind || '') && kind !== 'sight' ? { kind } : {}) });   // kind: 내 장소의 종류(food·clinic·stay…) — 없으면 명소
   }
   if (q.get('v') === 'taxi') st.v = 'taxi';
   if (ALGO_KEYS.includes(q.get('a'))) st.a = q.get('a');
@@ -124,7 +124,7 @@ export function resolvePlaces(st, city) {
   }
   st.u.forEach((u, i) => out.push({
     id: `u${i}`, name: u.name, lat: u.lat, lng: u.lng, weight: 1,
-    opts: [{ label: '머물기', min: u.min }], opt: 0, must: true, fixed: true, user: true, at: st.at?.[`u${i}`],
+    opts: [{ label: '머물기', min: u.min }], opt: 0, must: true, fixed: true, user: true, kind: u.kind || 'sight', at: st.at?.[`u${i}`],
   }));
   return out;
 }

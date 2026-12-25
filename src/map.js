@@ -1,5 +1,6 @@
 // 지도 — MapLibre GL + OpenFreeMap(키 없음, 벡터 타일, 건물 높이 포함) 래퍼. 화면은 이 API만 쓴다.
 //   createMap(id) → { circle, html, line, clear, fitBounds, setView, onClick, resize, setSun, set3D, is3D }
+import { KINDS, kindOf } from './kinds.js';
 import { shadowPolygons } from './shadow.js';
 import { esc } from './html.js';
 import { hm } from './engine.js';
@@ -117,7 +118,7 @@ function buildMap(containerId) {
 // 하루 노선 — 출발점에서 역들을 노선색 선으로 잇고 역마다 번호·이름표. bounds 에 역 좌표를 더한다 (플랜과 여행 상세가 같이 쓴다)
 export function drawDayRoute(map, day, start, color, bounds) {
   map.line('route', [[start.lat, start.lng], ...day.stops.map(x => [x.place.lat, x.place.lng])], { color, weight: 4, opacity: 0.85 });
-  day.stops.forEach((x, k) => { map.html('route', x.place, `<div class="st" style="--c:${color}"><i>${k + 1}</i><span>${esc(x.place.name)}</span></div>`, { title: `${hm(x.arrive)} ${x.place.name}` }); bounds.push([x.place.lat, x.place.lng]); });
+  day.stops.forEach((x, k) => { const kd = kindOf(x.place), g = KINDS[kd].glyph; map.html('route', x.place, `<div class="st k-${kd}" style="--c:${color}"><i>${k + 1}</i><span>${g ? `<b class="kg">${g}</b> ` : ''}${esc(x.place.name)}</span></div>`, { title: `${hm(x.arrive)} ${x.place.name}${kd !== 'sight' ? ` · ${KINDS[kd].label}` : ''}` }); bounds.push([x.place.lat, x.place.lng]); });
 }
 
 // 지연 생성 — 홈처럼 지도가 안 보이는 화면에선 아무것도 받지 않는다. 처음 그리는 호출에서 만든다.

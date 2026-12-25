@@ -16,6 +16,15 @@ test('encode→decode 왕복', () => {
   assert.deepEqual(back, st);
 });
 
+test('내 장소의 종류(kind)는 다섯째 칸으로 오가고, 명소는 안 적는다', () => {
+  const st = { ...DEFAULTS, c: 'london', u: [{ name: '병원', lat: 51.5, lng: -0.1, min: 60, kind: 'clinic' }, { name: '공원', lat: 51.51, lng: -0.12, min: 30 }] };
+  const h = encode(st);
+  assert.equal(decodeURIComponent(h).split('u=')[1], '병원~51.50000~-0.10000~60~clinic|공원~51.51000~-0.12000~30');
+  assert.deepEqual(decode('#' + h).u, st.u);
+  assert.deepEqual(decode('#c=london&u=x~51.5~-0.1~30~sight').u, [{ name: 'x', lat: 51.5, lng: -0.1, min: 30 }]);
+  assert.deepEqual(decode('#c=london&u=x~51.5~-0.1~30~<b>').u, [{ name: 'x', lat: 51.5, lng: -0.1, min: 30 }]);
+});
+
 test('확정(k)은 담긴 것만 남고, f는 1만 켜진다', () => {
   const st = decode('#c=london&p=stpaul:0&k=stpaul,borough&f=2');
   assert.deepEqual(st.k, ['stpaul']);

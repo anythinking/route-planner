@@ -30,6 +30,9 @@ const OPTS = {
   theme:    [['반나절', 240], ['하루', 480]],
   food:     [['한 끼', 60], ['천천히', 90]],
   beach:    [['산책', 45], ['머물기', 120]],
+  airport:  [['도착', 60], ['출발 — 탑승 대기', 120]],
+  clinic:   [['진료', 60], ['진료 + 약국', 90]],
+  event:    [['보기만', 40], ['참여', 90]],
 };
 
 const cityId = process.argv[2]; if (!cityId) { console.error('도시 id를 달라'); process.exit(1); }

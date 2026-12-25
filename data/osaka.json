@@ -1423,6 +1423,59 @@
      "https://www.jinjahoncho.or.jp/omairi/omikuji/"
     ]
    }
+  },
+  {
+   "id": "kix_airport",
+   "name": "간사이 국제공항 (KIX)",
+   "lat": 34.4347,
+   "lng": 135.244,
+   "weight": 3,
+   "cat": "airport",
+   "opts": [
+    {
+     "label": "도착 — 입국·짐",
+     "min": 60
+    },
+    {
+     "label": "출발 — 탑승 대기",
+     "min": 120
+    }
+   ],
+   "default": 1,
+   "note": "<b>난바까지</b> 난카이 라피트 38분(특급권 포함 약 1,490엔)·공항급행 45분(970엔). 우메다는 JR 하루카 50분. 짐 보관은 2터미널·1터미널 1층 코인로커, 4층 출발층에서 체크인. 국제선은 출발 2시간 전 도착이 안전하고 연말연시는 보안검색 줄이 길다.",
+   "src": {
+    "coord": "https://www.openstreetmap.org/relation/1301470",
+    "refs": [
+     "https://www.nankai.co.jp/traffic/express/rapit.html",
+     "https://www.kansai-airport.or.jp/"
+    ]
+   }
+  },
+  {
+   "id": "itm_airport",
+   "name": "오사카 국제공항 (이타미·ITM)",
+   "lat": 34.7855,
+   "lng": 135.4383,
+   "weight": 3,
+   "cat": "airport",
+   "opts": [
+    {
+     "label": "도착",
+     "min": 40
+    },
+    {
+     "label": "출발 — 탑승 대기",
+     "min": 90
+    }
+   ],
+   "default": 1,
+   "note": "<b>국내선 전용</b> 도쿄·삿포로·오키나와 등. 우메다까지 모노레일+한큐 30분, 리무진 버스 25~30분. 국제선은 간사이(KIX)로.",
+   "src": {
+    "coord": "https://www.openstreetmap.org/relation/1301469",
+    "refs": [
+     "https://www.osaka-airport.co.jp/"
+    ]
+   }
   }
  ],
  "pack": [
