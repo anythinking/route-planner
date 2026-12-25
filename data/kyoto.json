@@ -531,6 +531,529 @@
    "note": "증기기관차 20량이 부채꼴 차고에 서 있는 일본 최대급 철도박물관. 실제 SL이 짧은 구간을 달린다. 아이 동반이면 반나절, 아니면 1시간.",
    "q": "Q24014029",
    "cat": "museum"
+  },
+  {
+   "id": "kikunoi_roan",
+   "name": "기쿠노이 로안 키야마치점",
+   "lat": 35.00346,
+   "lng": 135.770677,
+   "weight": 2,
+   "opts": [
+    {
+     "label": "한 끼",
+     "min": 60
+    },
+    {
+     "label": "천천히",
+     "min": 90
+    }
+   ],
+   "default": 0,
+   "note": "<b>대표</b> 점심 카이세키 (13,200엔 가벼운 코스/16,500엔) · 저녁 카이세키 (22,000엔~) · 카운터 9석·좌식 3실. <b>가격</b> 1인 10.8만~27.1만원. <b>타베로그</b> 3.6. <b>영업</b> 점심 11:30-13:30 입점(15:30 폐점) / 저녁 17:00-19:30 입점(22:00 폐점) · 휴무 공식 페이지 표기가 상충: 예약 안내 박스는 「定休日：. <b>연말 영업</b> 공식 공지(2026-12-20): 12/31(목)~2027-01-06(수) 휴업, 1/7 저녁부터 재개. 12/30(수)은 정기휴일. 따라서 영업 가능일은 12/26(토)·12/27(일)·12/28(월)·12/29(화)만. 12/30 휴무는 수요일 정기휴일 표기에 근거(店. <b>줄·예약</b> 예약 필수 (전화 075-361-5580 / 온라인 예약 링크 있음). 영어 전화 불가일 수 있음(미확인). 12/26~12/29 중에서만 가능. 12/29(화)까지 예약 잡아야 함. 점심 품수 적은 13,200엔 코스가 입문용. 카드 가능, 현금만 아님(타베로그 기준).",
+   "cat": "food",
+   "genre": "카이세키 (교토 요리)",
+   "src": {
+    "coord": "Tabelog 가게 페이지 JSON-LD geo",
+    "refs": [
+     "https://kikunoi.jp/news/000059.html",
+     "https://kikunoi.jp/restaurant/roan.html",
+     "https://kikunoi.jp/news/000060.html",
+     "https://tabelog.com/en/kyoto/A2601/A260201/26000766/",
+     "https://tabelog.com/en/kyoto/A2601/A260201/26000766/",
+     "https://kikunoi.jp/news/000059.html"
+    ]
+   },
+   "hours": {
+    "open": "11:30",
+    "close": "22:00"
+   }
+  },
+  {
+   "id": "kyosaimi_nomura_karasuma",
+   "name": "교사이미 노무라 카라스마 본점",
+   "lat": 35.006056,
+   "lng": 135.758725,
+   "weight": 2,
+   "opts": [
+    {
+     "label": "한 끼",
+     "min": 60
+    },
+    {
+     "label": "천천히",
+     "min": 90
+    }
+   ],
+   "default": 0,
+   "note": "<b>대표</b> 오반자이 세트 (소발 6종 직접 고르기, 밥·된장국 포함 850엔) · 미야비 고젠 (유바동+오반자이 12종, 1,800엔) · 유바동 (대표 메뉴). <b>가격</b> 1인 7천~1.5만원. <b>타베로그</b> 3.49. <b>영업</b> 07:00-14:30 (L.O. 14:00) · 휴무 없음 (공식). <b>연말 영업</b> 공식 안내: 「12月31日迄 通常営業」, 「1月4日 10時開店~14時(L.O.)」, 「1月5日~ 通常営業」(1/4는 미야비 고젠만). 1/1~1/3 영업 문구 없음=휴무 추정. ※페이지에 연도 표기가 없어 2026-27인지 확정 불가(문구상 2027-01-04 월요일과 맞음). <b>줄·예약</b> 예약 불가(공식). 아침 7시부터 영업, 점심 시간대 대기 가능(미확인). 타베로그 3.49로 기준 3.5에 근소 미달이나 오반자이 대표점+연말 영업 확정으로 채택. 니시키 시장 안에 니시키점(別店)도 있음. 1/1~1/3 휴무는 추정.",
+   "cat": "food",
+   "genre": "오반자이 (교토 가정식)",
+   "src": {
+    "coord": "Tabelog 가게 페이지 JSON-LD geo",
+    "refs": [
+     "https://www.nomurafoods.jp/shops/karasuma/",
+     "https://tabelog.com/en/kyoto/A2601/A260201/26025764/",
+     "https://tabelog.com/en/kyoto/A2601/A260201/26025764/",
+     "https://www.nomurafoods.jp/shops/karasuma/"
+    ]
+   },
+   "hours": {
+    "open": "07:00",
+    "close": "14:00"
+   }
+  },
+  {
+   "id": "nanzenji_junsei",
+   "name": "난젠지 준세이",
+   "lat": 35.011453,
+   "lng": 135.790117,
+   "weight": 2,
+   "opts": [
+    {
+     "label": "한 끼",
+     "min": 60
+    },
+    {
+     "label": "천천히",
+     "min": 90
+    }
+   ],
+   "default": 0,
+   "note": "<b>대표</b> 유도후 코스 하나/츠키/유키 (3,850/4,950/5,830엔) · 유바(두부껍질) · 유도후 카이세키 (11,000~16,500엔 세금 포함·서비스료 별도). <b>가격</b> 1인 3.2만~13.6만원. <b>타베로그</b> 3.5. <b>영업</b> 11:00-15:30 (L.O. 14:30) / 17:00-21:30 (L.O. 19:00) · 휴무 수요일 부정기 (공식 월별 휴업일 공지). <b>연말 영업</b> 공식 공지(2026-12-13): 휴업 12/16(수), 12/23(수)~12/30(수). 「12/31(목)より年始も通常営業」. 따라서 12/26~12/30 휴무, 12/31·1/1 영업. <b>줄·예약</b> 웹 예약 가능(예약 권장). 카이세키만 예약 가능하고 유도후는 별도 우선 안내라는 타베로그 기사 기술은 미확. 12/26~12/30에는 못 감: 12/31 이후로 잡을 것. 오카자키·난젠지 동선(야마모토 멘조·오카키타 근처)과 묶기 좋음. 카드 가능. 2014년 후기엔 서.",
+   "cat": "food",
+   "genre": "유도후 (두부 요리)",
+   "src": {
+    "coord": "Tabelog 가게 페이지 JSON-LD geo",
+    "refs": [
+     "https://to-fu.co.jp/news/1263/",
+     "https://to-fu.co.jp/menu/",
+     "https://to-fu.co.jp/hana/",
+     "https://tabelog.com/en/kyoto/A2601/A260301/26001013/",
+     "https://tabelog.com/en/kyoto/A2601/A260301/26001013/",
+     "https://to-fu.co.jp/news/1263/"
+    ]
+   },
+   "hours": {
+    "open": "11:00",
+    "close": "19:00",
+    "closed": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "wakuden_itsutsu",
+   "name": "소바와 요리 이츠츠",
+   "lat": 35.040849,
+   "lng": 135.747601,
+   "weight": 2,
+   "opts": [
+    {
+     "label": "한 끼",
+     "min": 60
+    },
+    {
+     "label": "천천히",
+     "min": 90
+    }
+   ],
+   "default": 0,
+   "note": "<b>대표</b> 소바 세트 (요리 3종+소바, 3,800엔) · 모리소바 1,200엔 · 단품 고등어 초밥·오리 로스·청어 조림·튀김 (990엔~). <b>가격</b> 1인 8천~3.1만원. <b>타베로그</b> 3.58. <b>영업</b> 11:30-16:00 (L.O. 15:30) / 17:00-20:00 (L.O. 18:30) · 휴무 매주 목요일 (단 12/31(목)은 영업). <b>연말 영업</b> 공식 와쿠덴 사이트 12월 휴업일은 12/9·10·17·23·24, 1/7·13·14뿐. 「12月31日(木)は営業いたします」 명시. 12/26(토)~1/1(금) 전 일 영업. <b>줄·예약</b> 예약 가능(tablecheck). 소바 소진 시 일찍 닫을 수 있음. 초등학생 이상 입장. 교토 북부(다이토쿠지 앞)라 중심가에서 이동 필요(지하철 키타오지 +택시 10분 또는 시버스 101/204/206). 알레르기는 예약 때 알림. 카드 가능.",
+   "cat": "food",
+   "genre": "소바 (수타 소바+요리)",
+   "src": {
+    "coord": "Tabelog 가게 페이지 JSON-LD geo",
+    "refs": [
+     "https://www.wakuden.jp/ryotei/itsutsu/",
+     "https://tabelog.com/en/kyoto/A2601/A260503/26024473/",
+     "https://tabelog.com/en/kyoto/A2601/A260503/26024473/",
+     "https://www.wakuden.jp/ryotei/itsutsu/"
+    ]
+   },
+   "hours": {
+    "open": "11:30",
+    "close": "18:30"
+   }
+  },
+  {
+   "id": "gion_tempura_yasaka_endo",
+   "name": "교토 기온 덴푸라 야사카 엔도",
+   "lat": 34.998977,
+   "lng": 135.775137,
+   "weight": 2,
+   "opts": [
+    {
+     "label": "한 끼",
+     "min": 60
+    },
+    {
+     "label": "천천히",
+     "min": 90
+    }
+   ],
+   "default": 0,
+   "note": "<b>대표</b> 오마카세 덴푸라 코스 (평시 점심 7,700/11,000엔, 저녁 16,000/22,000/33,000엔) · 성게 김말이·활 보리새우 (저녁) · 연말연시 특별 점심 15,000엔 / 특별 저녁 28,000엔. <b>가격</b> 1인 12.3만~23만원. <b>타베로그</b> 3.61. <b>영업</b> 11:00-15:30 (L.O. 14:30) / 17:00-21:30 (L.O. 20:30) · 휴무 연중무휴 (공식). <b>연말 영업</b> 공식 메뉴 페이지: 「年末年始(2026年12月26日～2027年1月3日)は特別ランチ15,000円/特別ディナー28,000円のご用意」. 정기휴일 없이 연말연시도 영업(접속처 공식 안내). <b>줄·예약</b> 예약 권장 (웹 예약 24시간, 전화 075-551-1488). 좌석 180석 규모. 연말연시엔 저렴한 코스가 없고 점심 1.5만엔부터. 카드·교통IC·PayPay 가능. 같은 이름 지점(카와라마치 가든점·오카자키점)이 있으나 이 항목은 야사카 본.",
+   "cat": "food",
+   "genre": "덴푸라",
+   "src": {
+    "coord": "Tabelog 가게 페이지 JSON-LD geo",
+    "refs": [
+     "https://www.gion-endo.com/menu_lunch/",
+     "https://www.gion-endo.com/menu_dinner/",
+     "https://www.gion-endo.com/access/",
+     "https://tabelog.com/en/kyoto/A2601/A260301/26000592/",
+     "https://tabelog.com/en/kyoto/A2601/A260301/26000592/",
+     "https://www.gion-endo.com/menu_lunch/"
+    ]
+   },
+   "hours": {
+    "open": "11:00",
+    "close": "20:30"
+   }
+  },
+  {
+   "id": "izuu_honten",
+   "name": "이즈우 본점",
+   "lat": 35.004855,
+   "lng": 135.77451,
+   "weight": 2,
+   "opts": [
+    {
+     "label": "한 끼",
+     "min": 60
+    },
+    {
+     "label": "천천히",
+     "min": 90
+    }
+   ],
+   "default": 0,
+   "note": "<b>대표</b> 사바 스가타즈시 (가게 안 4점 2,200엔 / 포장 1인분 6점 3,240엔·1본 6,480엔) · 코다이 스즈메즈시 (4점 1,980엔) · 타이즈시 (4점 1,980엔). <b>가격</b> 1인 1.6만~3.6만원. <b>타베로그</b> 3.68. <b>영업</b> 11:00-22:00 (제공 21:30까지), 일요·공휴일 11:00-21:00 (제공 20:30까지) · 휴무 매주 화요일 (공휴일·행사 때는 영업). <b>연말 일정 미확인</b> 공식 사이트에 2026-27 연말연시 공지 없음(공지는 1월 백화점 출점만). 정기휴일 화요일이라 12/29(화)는 휴무 가능성(공휴일 아님). 12/31·1/1 영업 여부 미확인 — 전화 075-561-0751로 확인 필요. <b>줄·예약</b> 가게 안은 16석 정도 腰掛(자리 적음). 포장은 사전 예약 후 8:00부터 수령 가능. 타베로그 영문 페이지명은 「Izutsu」로 번역돼 있으나 전화 075-561-0751이 이즈우와 일치. 이즈우와 헷갈리는 별개 가게 「이즈주(いづ重, 야사카신사.",
+   "cat": "food",
+   "genre": "사바즈시 (고등어 압착초밥)",
+   "src": {
+    "coord": "Tabelog 가게 페이지 JSON-LD geo",
+    "refs": [
+     "https://www.izuu.jp/",
+     "https://www.izuu.jp/eating",
+     "https://www.izuu.jp/category/news",
+     "https://tabelog.com/en/kyoto/A2601/A260301/26000585/",
+     "https://tabelog.com/en/kyoto/A2601/A260301/26000585/",
+     "https://www.izuu.jp/eating"
+    ]
+   },
+   "hours": {
+    "open": "11:00",
+    "close": "20:30",
+    "closed": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "mishimatei_honten",
+   "name": "미시마테이 본점",
+   "lat": 35.008551,
+   "lng": 135.76706,
+   "weight": 2,
+   "opts": [
+    {
+     "label": "한 끼",
+     "min": 60
+    },
+    {
+     "label": "천천히",
+     "min": 90
+    }
+   ],
+   "default": 0,
+   "note": "<b>대표</b> 스키야키 (전속 나카이가 구워줌) · 오일 구이·미즈타키(샤브) · 교스키야키 가이세키 하나코스 (17시 이후, 2일 전 예약). <b>가격</b> 1인 8.2만~25.9만원. <b>타베로그</b> 3.66. <b>영업</b> 11:00-21:00 (최종 입점 20:00) · 휴무 수요일·기타 부정기 (공식 달력). <b>연말 영업</b> 공식 정기휴일 달력(2026-10~2027-01): 12월 휴무는 12/2·12/10·12/16뿐 → 12/26~12/31 전 일 영업. 2027-01-01(금) 휴무, 1/2~1/5 영업 (1/6·1/7 휴무). <b>줄·예약</b> 예약 권장 (온라인 예약: 당월 포함 3개월 접수, 5명 이상은 전화). 영어·중국어·한국어 예약 버튼 있음. 신발 벗고 입장, 계단 있음(배리어프리 아님). 추가 고기 70g 4,840~6,957엔. 본점 정육 코너 9:00-19:00. 카운터 아닌 방에서 전속 직원이.",
+   "cat": "food",
+   "genre": "스키야키",
+   "src": {
+    "coord": "Tabelog 가게 페이지 JSON-LD geo",
+    "refs": [
+     "https://www.mishima-tei.co.jp/calendar/",
+     "https://www.mishima-tei.co.jp/cuisine/",
+     "https://www.mishima-tei.co.jp/shop/honten.html",
+     "https://guide.michelin.com/jp/ja/kyoto-region/kyoto/restaurant/mishimatei",
+     "https://tabelog.com/en/kyoto/A2601/A260201/26000646/",
+     "https://tabelog.com/en/kyoto/A2601/A260201/26000646/",
+     "https://www.mishima-tei.co.jp/calendar/"
+    ]
+   },
+   "hours": {
+    "open": "11:00",
+    "close": "20:00",
+    "closed": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "tenkaippin_sohonten",
+   "name": "천하일품 총본점",
+   "lat": 35.039436,
+   "lng": 135.791541,
+   "weight": 2,
+   "opts": [
+    {
+     "label": "한 끼",
+     "min": 60
+    },
+    {
+     "label": "천천히",
+     "min": 90
+    }
+   ],
+   "default": 0,
+   "note": "<b>대표</b> こってりラーメン (교토 총본점) · 체인 본점 한정 메뉴는 미확인. <b>가격</b> 1인 8천~1.6만원. <b>타베로그</b> 3.51. <b>영업</b> 11:00-익일 1:00 (L.O. 0:45) · 휴무 연중무휴(1/1 제외), 임시휴업 있음. <b>연말 영업</b> 타베로그 가게 정보에 '1월 1일(元日) 휴업' 명시, 그 외 연중무휴 표기. 12/26~12/31은 평소 영업으로 보이나 2026-27 개별 공지는 못 찾음(12/31 단축 여부 미확인). 1/1 휴업은 타베로그 및 과거 Yahoo 지식인(2015·2024) 답변과도 일치. <b>줄·예약</b> 웨이팅 정보 미확인 / 예약 불가로 추정(미확인). 신용카드 불가(현금) — gltjp 기준. 교토역·시내에서 멀어 에이잔전철 茶山·京都芸術大学역 도보 약 10분. 이치조지 라멘가 인근이라 같은 동선에 다른 라멘집.",
+   "cat": "food",
+   "genre": "라멘(진한 닭뼈 국물 こってり)",
+   "src": {
+    "coord": "OSM Nominatim 노드 '天下一品'(白川通, 一乗寺). 총본점 주소 築田町94의 GSI 주소검색 좌표(35.039219,135.791412)와 약 25m 차이로 일치 — https://nominatim.openstreetmap.org/search?q=天下一品 左京区 一乗寺&format=json",
+    "refs": [
+     "https://tabelog.com/en/kyoto/A2601/A260302/26000716/",
+     "https://www.gltjp.com/ja/directory/item/15374/",
+     "https://rurubu.jp/andmore/spot/80026207",
+     "https://detail.chiebukuro.yahoo.co.jp/qa/question_detail/q10154195440",
+     "https://tabelog.com/en/kyoto/A2601/A260302/26000716/",
+     "https://tabelog.com/en/kyoto/A2601/A260302/26000716/"
+    ]
+   },
+   "hours": {
+    "open": "11:00",
+    "close": "00:45"
+   }
+  },
+  {
+   "id": "honke_daiichiasahi_honten",
+   "name": "본가 다이이치아사히 본점",
+   "lat": 34.986687,
+   "lng": 135.762488,
+   "weight": 1,
+   "opts": [
+    {
+     "label": "한 끼",
+     "min": 60
+    },
+    {
+     "label": "천천히",
+     "min": 90
+    }
+   ],
+   "default": 0,
+   "note": "<b>대표</b> ラーメン (간장 베이스, 가격 ¥990 사례) · ミニラーメン (¥840 사례). <b>가격</b> 1인 7천~1.6만원. <b>타베로그</b> 3.73. <b>영업</b> 공식 6:00-25:00 (타베로그는 6:00-1:00 표기, 소개문 5:00-2:00로 서로 다름 — 불일치) · 휴무 매주 목요일. <b>연말 일정 미확인</b> 공식 사이트 店舗案内·お知らせ(news.html)에 2026-27 연말연시 공지 없음, 지난해 기준 자료도 못 찾음. 정기휴일이 목요일이라 12/31(목)은 평소라면 휴무이나 연말 특별 영업 여부 미확인. 12/26(토)~12/30(수), 1/1(금)은 영업 여부 미확인. <b>줄·예약</b> 예약 불가, 붐비면 합석(31석) — 타베로그. 카드·전자결제·QR 가능(타베로그). 신복채관(新福菜館 본점)과 같은 교토역 앞 라멘 거리 — 한 곳만 고르면 되도록 이쪽을 넣음. 영업시간 표기가 출처마다 달라.",
+   "cat": "food",
+   "genre": "라멘(간장 돈코츠, 1947년 창업 교토 라멘)",
+   "src": {
+    "coord": "OSM Nominatim 노드 '本家第一旭 (Honke Daiichiasahi)' 東塩小路向畑町 600-8213(공식 주소 845번지와 같은 町) — https://nominatim.openstreetmap.org/search?q=本家第一旭&format=json",
+    "refs": [
+     "https://www.honke-daiichiasahi.com/shop.html",
+     "https://tabelog.com/en/kyoto/A2601/A260101/26000873/",
+     "https://nominatim.openstreetmap.org/search?q=本家第一旭&format=json",
+     "https://tabelog.com/en/kyoto/A2601/A260101/26000873/",
+     "https://www.honke-daiichiasahi.com/shop.html"
+    ]
+   },
+   "hours": {
+    "open": "06:00",
+    "close": "02:00",
+    "closed": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "kagizen_yoshifusa_shijo",
+   "name": "카기젠 요시후사 시조 본점",
+   "lat": 35.004012,
+   "lng": 135.774744,
+   "weight": 1,
+   "opts": [
+    {
+     "label": "잠깐",
+     "min": 30
+    },
+    {
+     "label": "앉아서",
+     "min": 60
+    }
+   ],
+   "default": 0,
+   "note": "<b>대표</b> 葛切 (구즈키리, 흑/백 시럽, 리뷰상 ¥1,600) · わらび餅 · きび餅ぜんざい. <b>가격</b> 1인 8천~1.6만원. <b>타베로그</b> 3.78. <b>영업</b> 과자 판매 9:30-18:00 / 카페 10:00-18:00 (L.O. 17:30, 혼잡 시 앞당겨질 수 있음) · 휴무 매주 월요일(공휴일이면 다음 평일). <b>연말 영업</b> 공식 연말연시 공지(2026-27): 시조 본점·고다이지점·ZEN CAFE 모두 12/31(목)까지 쉬지 않고 영업, 12/28(월)도 시조 본점·ZEN CAFE 영업. 2027년 1/3(일)부터 재개 → 1/1(금)·1/2(토) 휴업. 영업시간 변경 없음(12·1월). <b>줄·예약</b> 카페 예약 불가(공식·타베로그), 인기 시간대 대기 발생(구체 시간 미확인). 12/26~12/31 연중 영업이니 12/31 오후 기온 일정에 넣기 좋음. 1/1~1/2는 휴무라 새해 일정엔 불가. 대기 줄이 길어질 수 있어 오픈 직후 방문.",
+   "cat": "food",
+   "genre": "화과자·다방(구즈키리)",
+   "src": {
+    "coord": "OSM Nominatim 노드 '鍵善良房' 祇園町北側264 (GSI 주소검색 35.004044,135.77475와 일치) — https://nominatim.openstreetmap.org/search?q=鍵善良房&format=json",
+    "refs": [
+     "https://www.kagizen.co.jp/blogs/news/2026%E5%B9%B4%E6%9C%AB-2027%E5%B9%B4%E5%A7%8B%E3%81%AE%E5%96%B6%E6%A5%AD%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6",
+     "https://www.kagizen.co.jp/pages/shops-honten",
+     "https://tabelog.com/en/kyoto/A2601/A260301/26001887/",
+     "https://nominatim.openstreetmap.org/search?q=鍵善良房&format=json",
+     "https://tabelog.com/en/kyoto/A2601/A260301/26001887/",
+     "https://www.kagizen.co.jp/blogs/news/2026%E5%B9%B4%E6%9C%AB-2027%E5%B9%B4%E5%A7%8B%E3%81%AE%E5%96%B6%E6%A5%AD%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6"
+    ]
+   },
+   "hours": {
+    "open": "09:30",
+    "close": "17:30",
+    "closed": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "nakamura_tokichi_uji_honten",
+   "name": "나카무라 토키치 본점",
+   "lat": 34.889313,
+   "lng": 135.801516,
+   "weight": 2,
+   "opts": [
+    {
+     "label": "잠깐",
+     "min": 30
+    },
+    {
+     "label": "앉아서",
+     "min": 60
+    }
+   ],
+   "default": 0,
+   "note": "<b>대표</b> 生茶ゼリイ (말차) · 丸筒パフェ (본점 한정, 대나무통에 생차젤리·말차카스텔라·아이스) · 茶そば. <b>가격</b> 1인 8천~2.5만원. <b>타베로그</b> 3.54. <b>영업</b> 10:00-17:30 (카페 접수 16:00, L.O. 16:30) · 휴무 정기휴일 없음(연말연시·임시휴업 제외). <b>연말 단축·일부 휴무</b> 공식 공지(2026-11-09): 12/31(목) 10:00-16:30(카페 접수 15:00, L.O. 15:30) 단축 영업, 1/1(금) 휴업, 1/2(토)부터 평소(10:00-17:30; 복주머니 혼잡으로 개점 시간 변동 가능). 12/26~12/30은 평소 시간(정기휴일 없음). <b>줄·예약</b> 예약 불가, 대기 번호제(오픈 직후 도착 권장 — 리뷰), 혼잡 시 L.O. 전 접수 종료. 교토 시내가 아니라 우지시(JR 나라선, 우지역 도보 1분)라 왕복 시간 필요. 신용카드 가능, QR 주문(영어·중국어 지원) — gltjp. 반일 코스로 뵤도인.",
+   "cat": "food",
+   "genre": "말차 카페·녹차 전문점(카페)",
+   "src": {
+    "coord": "OSM Nominatim 노드 '中村藤吉本店' 宇治 — https://nominatim.openstreetmap.org/search?q=中村藤吉本店 宇治&format=json (GSI 주소검색 34.889328,135.802032와 약 50m 차이)",
+    "refs": [
+     "https://tokichi.jp/en/blogs/c-news",
+     "https://tokichi.jp/en/pages/honten-store-page",
+     "https://tabelog.com/en/kyoto/A2601/A260101/26000722/",
+     "https://www.gltjp.com/en/directory/item/14588/",
+     "https://nominatim.openstreetmap.org/search?q=中村藤吉本店 宇治&format=json",
+     "https://tabelog.com/en/kyoto/A2601/A260101/26000722/",
+     "https://tokichi.jp/en/blogs/c-news"
+    ]
+   },
+   "hours": {
+    "open": "10:00",
+    "close": "16:30"
+   }
+  },
+  {
+   "id": "inoda_coffee_honten",
+   "name": "이노다 커피 본점",
+   "lat": 35.008094,
+   "lng": 135.763191,
+   "weight": 1,
+   "opts": [
+    {
+     "label": "잠깐",
+     "min": 30
+    },
+    {
+     "label": "앉아서",
+     "min": 60
+    }
+   ],
+   "default": 0,
+   "note": "<b>대표</b> アラビアの真珠 (¥830) · 京の朝食 (¥1,940, ~11:00) · ビーフカツサンド (¥2,280). <b>가격</b> 1인 7천~1.9만원. <b>타베로그</b> 3.54. <b>영업</b> 7:00-18:00 (L.O. 17:30) · 휴무 연중무휴(정기휴일 없음). <b>연말 단축·일부 휴무</b> 공식 2026-27 공지(12/15, 표 이미지): 본점 12/31(목) 평소 영업 7:00-18:00, 1/1(금·祝)~1/3(일) 10:00-18:00. 12/26~12/30는 공지 대상 외 = 평소 7:00-18:00. 1/1~1/3은 京の朝食·ロールパンセット·ハヤシライス 휴지. <b>줄·예약</b> 예약 불가(선착순), 211석(1층 156·2층 55) + 테라스. 카드·교통IC 가능, QR 불가(타베로그). 1/1은 조식 세트(京の朝食) 없음 — 빵이 목적이면 12/26~12/31 방문.",
+   "cat": "food",
+   "genre": "카페·킷사(교토 노포 커피)",
+   "src": {
+    "coord": "OSM Nominatim 노드 'イノダコーヒ本店' 堺町通 — https://nominatim.openstreetmap.org/search?q=イノダコーヒ本店&format=json",
+    "refs": [
+     "https://www.inoda-coffee.co.jp/news/10422/",
+     "https://www.inoda-coffee.co.jp/shop/honten/",
+     "https://www.inoda-coffee.co.jp/shop/honten_menu/",
+     "https://tabelog.com/en/kyoto/A2601/A260202/26000412/",
+     "https://tabelog.com/en/kyoto/A2601/A260202/26000412/",
+     "https://www.inoda-coffee.co.jp/news/10422/"
+    ]
+   },
+   "hours": {
+    "open": "07:00",
+    "close": "17:30"
+   }
+  },
+  {
+   "id": "grill_kodakara",
+   "name": "그릴 코다카라",
+   "lat": 35.015937,
+   "lng": 135.784787,
+   "weight": 2,
+   "opts": [
+    {
+     "label": "한 끼",
+     "min": 60
+    },
+    {
+     "label": "천천히",
+     "min": 90
+    }
+   ],
+   "default": 0,
+   "note": "<b>대표</b> オムライス (간판) · ハヤシライス · カニクリームコロッケ. <b>가격</b> 1인 8천~1.6만원. <b>타베로그</b> 3.65. <b>영업</b> 11:30-20:30 (L.O. 20:00) · 휴무 매주 화·수요일. <b>연말 일정 미확인</b> 2026-27 연말연시 공지를 공식·타베로그·gltjp에서 못 찾음. 정기휴일이 화·수라 12/29(화)·12/30(수)은 평소라면 휴무. 12/26(토)·12/27(일)·12/28(월)·12/31(목)·1/1(금) 영업 여부 미확인. 검색 요약상 일부 여행 사이트가 '연말연시 휴무'를. <b>줄·예약</b> 예약 불가(타베로그), 테이블석만. 대기시간 미확인. 연말연시 영업이 불확실하니 전화(075-771-5893)로 확인 후 방문. 테이크아웃 가능(gltjp). 점심 피크는 줄 가능성(추정).",
+   "cat": "food",
+   "genre": "요쇼쿠(양식 식당)",
+   "src": {
+    "coord": "OSM Nominatim 노드 'グリル小宝' 岡崎北御所町 — https://nominatim.openstreetmap.org/search?q=グリル小宝 岡崎&format=json (GSI 주소검색 35.016247,135.785431과 약 70m 차이)",
+    "refs": [
+     "https://tabelog.com/en/kyoto/A2603/A260301/26000009/",
+     "https://www.gltjp.com/ja/directory/item/13276/",
+     "https://nominatim.openstreetmap.org/search?q=グリル小宝 岡崎&format=json",
+     "https://tabelog.com/en/kyoto/A2603/A260301/26000009/",
+     "https://tabelog.com/en/kyoto/A2603/A260301/26000009/"
+    ]
+   },
+   "hours": {
+    "open": "11:30",
+    "close": "20:00",
+    "closed": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "torisei_honten_fushimi",
+   "name": "교토 후시미 신세이 주조 토리세이 본점",
+   "lat": 34.931076,
+   "lng": 135.762072,
+   "weight": 2,
+   "opts": [
+    {
+     "label": "한 끼",
+     "min": 60
+    },
+    {
+     "label": "천천히",
+     "min": 90
+    }
+   ],
+   "default": 0,
+   "note": "<b>대표</b> 焼鳥 (1串 ¥190~¥280, 사케 베이스 소스) · つくね月見 (¥720) · 鶏釜飯 (¥1,300). <b>가격</b> 1인 7천~3.3만원. <b>타베로그</b> 3.46. <b>영업</b> 화~금 11:00-22:00(L.O. 21:30) / 토 10:30-22:00 / 일·祝 10:30-21:30(L.O. 21: · 휴무 월요일(祝日이면 영업) / 2026-12-31~2027. <b>연말 영업</b> gnavi 2026-27 표기: 12/26(토) 10:30-22:00, 12/27(일) 10:30-21:30, 12/28(월)은 정기휴일이나 11:00-22:00 영업, 12/29(화) 10:30-22:00, 12/30(수) 10:30-21:00(L.O. 20:30). 12/31(목)~. <b>줄·예약</b> 예약 가능(전화 075-622-5533, 전날까지 연락), 대기시간 미확인. 타베로그 3.46으로 기준(3.5)에 근소하게 못 미침 — 근거는 현지 매체·양조장 직영 본점. 후시미이나리·주조 거리 방문과 묶기 좋음. 2026-12-30까지.",
+   "cat": "food",
+   "genre": "야키토리·이자카야(양조장 직영)",
+   "src": {
+    "coord": "OSM Nominatim 노드 '鳥せい本店' 油掛通 — https://nominatim.openstreetmap.org/search?q=鳥せい本店 伏見&format=json (GSI 주소검색 34.931049,135.762177과 일치)",
+    "refs": [
+     "https://r.gnavi.co.jp/k006500/",
+     "https://tabelog.com/en/kyoto/A2601/A260601/26001213/",
+     "https://en.sakeworld.jp/special/202601-torisei/",
+     "https://www.walkerplus.com/article/219799/",
+     "https://nominatim.openstreetmap.org/search?q=鳥せい本店 伏見&format=json",
+     "https://www.walkerplus.com/article/219799/",
+     "https://r.gnavi.co.jp/k006500/"
+    ]
+   },
+   "hours": {
+    "open": "11:00",
+    "close": "20:30",
+    "closed": [
+     1
+    ]
+   }
   }
  ],
  "pack": [
