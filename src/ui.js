@@ -701,7 +701,7 @@ function renderPlan(side, entering) {
   const byId = new Map(places.map(p => [p.id, p]));
   const a = assignment();
   const start = state.s || { lat: city.center[0], lng: city.center[1] };
-  const fixedN = places.filter(p => p.fixed && !p.user).length, candN = places.filter(p => !p.fixed).length;
+  const fixedN = places.filter(p => p.fixed).length, candN = places.filter(p => !p.fixed).length;   // 직접 넣은 곳(숙소·공항·병원)도 확정
   const only = !!state.f && fixedN > 0;   // 확정만 보기 — 후보는 노선·시간·지도에서 빠지고 담기 목록에만 남는다
   const vis = only ? places.filter(p => p.fixed) : places;
   const onRoute = a.auto ? vis : vis.filter(p => a.days.some(d => d.includes(p.id)));   // 미정은 노선에서 빼고 센다
@@ -720,7 +720,7 @@ function renderPlan(side, entering) {
     side.appendChild(lp);
   }
   const ttl = $('div', 'v2title');
-  ttl.innerHTML = `<h2>${esc(city.name)}</h2><span>${state.d}일 · ${places.length}곳${state.k?.length ? ` · 확정 ${fixedN}${candN ? ` · 후보 ${candN}` : ''}` : ''}</span>`;
+  ttl.innerHTML = `<h2>${esc(city.name)}</h2><span>${state.d}일</span>`;
   head.appendChild(ttl);
   const un = $('button', 'btn sm', '↶ 되돌리기'); un.type = 'button'; un.title = '방금 한 것 되돌리기 (⌘Z)'; un.disabled = !undoStack.length; un.onclick = undo;
   head.appendChild(un);
